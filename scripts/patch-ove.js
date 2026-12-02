@@ -120,6 +120,13 @@ const patches = [
     to: "(window.oveCdsTranslations ? window.oveCdsTranslations(cdsFeatures, sequence, isCircular) : Object(lodash[\"reduce\"])(cdsFeatures, function (acc, cdsFeature) {\n    acc[cdsFeature.id] = translationsSelector_extends({}, cdsFeature, {\n      translationType: \"CDS Feature\"\n    });\n    return acc;\n  }, {}))",
   },
   {
+    // An ORF translation that spans exactly the bases of a CDS translation we
+    // already draw is the same protein twice, one row above the other.
+    name: "an ORF translation that repeats a CDS translation is not drawn twice",
+    from: "showOrfTranslations && showOrfs ? Object(lodash[\"reduce\"])(orfs, function (acc, orf) {\n    acc[orf.id] = translationsSelector_extends({}, orf, {\n      translationType: \"ORF\"\n    });\n    return acc;\n  }, {}) : {}",
+    to: "showOrfTranslations && showOrfs ? Object(lodash[\"reduce\"])(orfs, function (acc, orf) {\n    if (showCdsFeatureTranslations && showFeatures && window.oveOrfDuplicatesCds && window.oveOrfDuplicatesCds(orf, cdsFeatures, sequence, isCircular)) return acc;\n    acc[orf.id] = translationsSelector_extends({}, orf, {\n      translationType: \"ORF\"\n    });\n    return acc;\n  }, {}) : {}",
+  },
+  {
     // ...and the residues that came from the read-through are drawn in a muted
     // colour, since they are inferred rather than annotated.
     name: "read-through residues are visually muted",
