@@ -120,6 +120,14 @@ const patches = [
     to: "(window.oveCdsTranslations ? window.oveCdsTranslations(cdsFeatures, sequence, isCircular) : Object(lodash[\"reduce\"])(cdsFeatures, function (acc, cdsFeature) {\n    acc[cdsFeature.id] = translationsSelector_extends({}, cdsFeature, {\n      translationType: \"CDS Feature\"\n    });\n    return acc;\n  }, {}))",
   },
   {
+    // How much of each read actually matched. The space under a read's name was
+    // empty, and "is this clone right" is the first thing anyone asks of an
+    // alignment, so the count goes there rather than in a separate report.
+    name: "each read's name says how many of its bases match the template",
+    from: "}, \"TRIMMED\"), sequenceData.sequence.length, \" bps\")), /*#__PURE__*/react_default.a.createElement(HorizontalPanelDragHandle, {",
+    to: "}, \"TRIMMED\"), sequenceData.sequence.length, \" bps\", window.oveReadTracks ? window.oveReadTracks.matchSummary(react_default.a, i, alignmentTracks) : null)), /*#__PURE__*/react_default.a.createElement(HorizontalPanelDragHandle, {",
+  },
+  {
     // The alignment dialog took sequences from disk or from pasted text only.
     // src/alignment/openTabs.js adds the sequences already open in a tab, which
     // is the only way to reach one the Cloning tools built and nobody saved.

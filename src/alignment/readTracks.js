@@ -285,6 +285,89 @@
     });
   }
 
+  // ----------------------------------------------- how well a read matched
+  // Counted over the read's covered span only -- the columns between its first
+  // and last called base. The gaps before and after a Sanger read are where it
+  // was not sequenced, not places it disagrees with the plasmid, and counting
+  // them would drown the number that matters.
+  function trackStats(tracks, index) {
+    if (!tracks || index < 1 || !tracks[0] || !tracks[index]) return null;
+    const template = (tracks[0].alignmentData || {}).sequence;
+    const read = (tracks[index].alignmentData || {}).sequence;
+    if (!template || !read) return null;
+    const first = read.search(/[^-]/);
+    if (first === -1) return null;
+    let last = read.length - 1;
+    while (last >= 0 && read[last] === "-") last -= 1;
+
+    let matches = 0;
+    let mismatches = 0;
+    let insertions = 0;
+    let deletions = 0;
+    for (let col = first; col <= last; col++) {
+      const t = template[col];
+      const r = read[col];
+      // a column both rows skip belongs to some other read's insertion; it is
+      // not a deletion in this one
+      if (r === "-" && (t === "-" || t === undefined)) continue;
+      if (r === "-") deletions += 1;
+      else if (t === "-" || t === undefined) insertions += 1;
+      else if (t.toLowerCase() === r.toLowerCase()) matches += 1;
+      else mismatches += 1;
+    }
+    const compared = matches + mismatches;
+    return {
+      matches,
+      mismatches,
+      insertions,
+      deletions,
+      compared,
+      covered: last - first + 1,
+      identity: compared ? (matches / compared) * 100 : 0,
+    };
+  }
+
+  const count = (n) => n.toLocaleString();
+
+  // One decimal, except that a read with a single mismatch in thousands of
+  // bases should not be rounded up to a flat 100%.
+  function identityText(stats) {
+    const pct = stats.identity;
+    if (stats.matches === stats.compared) return "100%";
+    return (pct > 99.9 ? pct.toFixed(2) : pct.toFixed(1)) + "%";
+  }
+
+  function summaryLines(stats) {
+    if (!stats) return [];
+    const lines = [
+      `${count(stats.matches)} / ${count(stats.compared)} match (${identityText(stats)})`,
+    ];
+    const problems = [];
+    if (stats.mismatches) problems.push(`${count(stats.mismatches)} mismatch${stats.mismatches === 1 ? "" : "es"}`);
+    if (stats.insertions) problems.push(`${count(stats.insertions)} inserted`);
+    if (stats.deletions) problems.push(`${count(stats.deletions)} deleted`);
+    if (problems.length) lines.push(problems.join(" \u00b7 "));
+    return lines;
+  }
+
+  // Rendered under the read's name, in the empty space beside its trace.
+  function matchSummary(React, index, tracks) {
+    const stats = trackStats(tracks, index);
+    if (!stats) return null;
+    return React.createElement(
+      "div",
+      {
+        className: "ove-track-stats",
+        title:
+          `${count(stats.matches)} of ${count(stats.compared)} compared bases match the template ` +
+          `(${count(stats.covered)} columns covered by this read)`,
+      },
+      summaryLines(stats).map((line, k) =>
+        React.createElement("div", { key: k, className: "ove-track-stats-line" }, line)
+      )
+    );
+  }
+
   if (typeof document !== "undefined") {
     document.addEventListener("click", (e) => {
       if (!e.target.closest) return;
@@ -297,5 +380,8 @@
     });
   }
 
-  return { PREFIX, RED, BLUE, idFor, annotationsFor, strip, show, select, controls, topBar, rebuild };
+  return {
+    PREFIX, RED, BLUE, idFor, annotationsFor, strip, show, select, controls, topBar,
+    rebuild, trackStats, summaryLines, matchSummary,
+  };
 });

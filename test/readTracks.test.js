@@ -54,3 +54,63 @@ describe("reads drawn on the map", () => {
     assert.deepStrictEqual(RT.strip({ sequence: "atgc" }), { sequence: "atgc" });
   });
 });
+
+describe("how well each read matched", () => {
+  const tracks = (template, ...reads) =>
+    [template, ...reads].map((sequence) => ({ alignmentData: { sequence } }));
+
+  it("counts matches over the read's covered span only", () => {
+    // the read is only called over columns 2..7; the flanking gaps are
+    // unsequenced, not disagreements
+    const t = tracks("AAAACCCCGG", "--AACCCC--");
+    const s = RT.trackStats(t, 1);
+    assert.strictEqual(s.covered, 6);
+    assert.strictEqual(s.compared, 6);
+    assert.strictEqual(s.matches, 6);
+    assert.strictEqual(s.identity, 100);
+  });
+
+  it("separates mismatches from insertions and deletions", () => {
+    //        col: 0123456
+    const t = tracks("AC-GTAC", "ATTG-AC");
+    const s = RT.trackStats(t, 1);
+    assert.strictEqual(s.matches, 4, "A, G, A, C");
+    assert.strictEqual(s.mismatches, 1, "C vs T");
+    assert.strictEqual(s.insertions, 1, "T against a template gap");
+    assert.strictEqual(s.deletions, 1, "T of the template missing from the read");
+  });
+
+  it("does not round a read with one mismatch up to 100%", () => {
+    const t = tracks("A".repeat(2000), "A".repeat(1999) + "C");
+    assert.deepStrictEqual(RT.summaryLines(RT.trackStats(t, 1)), [
+      "1,999 / 2,000 match (99.95%)",
+      "1 mismatch",
+    ]);
+  });
+
+  it("says nothing but the count for a perfect read", () => {
+    const t = tracks("ACGTACGT", "ACGTACGT");
+    assert.deepStrictEqual(RT.summaryLines(RT.trackStats(t, 1)), ["8 / 8 match (100%)"]);
+  });
+
+  it("ignores a column another read's insertion opened, that this one skips too", () => {
+    //                 col: 0123456
+    const t = tracks("AC--GT", "ACTTGT", "AC--GT");
+    const other = RT.trackStats(t, 2);
+    assert.strictEqual(other.deletions, 0, "the gap is not this read's deletion");
+    assert.strictEqual(other.matches, 4);
+    assert.strictEqual(RT.trackStats(t, 1).insertions, 2);
+  });
+
+  it("is case-insensitive, since tracks are not stored in one case", () => {
+    const t = tracks("acgt", "ACGT");
+    assert.strictEqual(RT.trackStats(t, 1).matches, 4);
+  });
+
+  it("has nothing to say about the template itself or a read with no bases", () => {
+    const t = tracks("ACGT", "----");
+    assert.strictEqual(RT.trackStats(t, 0), null);
+    assert.strictEqual(RT.trackStats(t, 1), null);
+    assert.strictEqual(RT.trackStats(t, 9), null);
+  });
+});
