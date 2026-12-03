@@ -120,6 +120,20 @@ const patches = [
     to: "(window.oveCdsTranslations ? window.oveCdsTranslations(cdsFeatures, sequence, isCircular) : Object(lodash[\"reduce\"])(cdsFeatures, function (acc, cdsFeature) {\n    acc[cdsFeature.id] = translationsSelector_extends({}, cdsFeature, {\n      translationType: \"CDS Feature\"\n    });\n    return acc;\n  }, {}))",
   },
   {
+    // The alignment dialog took sequences from disk or from pasted text only.
+    // src/alignment/openTabs.js adds the sequences already open in a tab, which
+    // is the only way to reach one the Cloning tools built and nobody saved.
+    name: "the alignment dialog offers the sequences already open in a tab",
+    from: "      }), /*#__PURE__*/react_default.a.createElement(\"h6\", {\n        style: {\n          marginTop: 15\n        }\n      }, \"Sequences To Align: \")",
+    to: "      }), window.oveAlignOpenTabs && window.oveAlignOpenTabs.picker(react_default.a, function (seq) {\n        fields.push(seq);\n      }, sequencesToAlign), /*#__PURE__*/react_default.a.createElement(\"h6\", {\n        style: {\n          marginTop: 15\n        }\n      }, \"Sequences To Align: \")",
+  },
+  {
+    // ...and a row that came from a tab says so, since it has no file behind it
+    name: "a sequence added from a tab is marked as one",
+    from: "        }, \" \", \"(\", addedSeq.sequence.length, \" bps)\")), index === templateSeqIndex",
+    to: "        }, \" \", \"(\", addedSeq.sequence.length, \" bps)\")), addedSeq.fromOpenTab && /*#__PURE__*/react_default.a.createElement(\"div\", {\n          className: classnames_default()(common_classes.TAG, common_classes.ROUND)\n        }, \"open tab\"), index === templateSeqIndex",
+  },
+  {
     // The find bar only highlighted the match you were on. Handing it to
     // src/features/findShortcuts.js makes it the editor's selection too, so
     // everything that already works on a selection works on a search hit.

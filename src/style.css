@@ -83,3 +83,21 @@
 .alignmentViewTrackContainer.ove-track-collapsed .chromatogram {
   display: none;
 }
+
+/* sequences offered to the alignment dialog from the open tabs (#49) */
+.ove-align-open-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+.ove-align-open-tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 230px;
+}
+.ove-align-open-tab-size {
+  font-size: 10px;
+  flex: 1;
+}
