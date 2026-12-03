@@ -120,6 +120,14 @@ const patches = [
     to: "(window.oveCdsTranslations ? window.oveCdsTranslations(cdsFeatures, sequence, isCircular) : Object(lodash[\"reduce\"])(cdsFeatures, function (acc, cdsFeature) {\n    acc[cdsFeature.id] = translationsSelector_extends({}, cdsFeature, {\n      translationType: \"CDS Feature\"\n    });\n    return acc;\n  }, {}))",
   },
   {
+    // The find bar only highlighted the match you were on. Handing it to
+    // src/features/findShortcuts.js makes it the editor's selection too, so
+    // everything that already works on a selection works on a search hit.
+    name: "the match the find bar is on becomes the selection",
+    from: "  return {\n    matchesTotal: matchesTotal,\n    searchLayers: searchLayers,\n    matchedSearchLayer: matchedSearchLayer\n  };\n});",
+    to: "  window.oveFindSelection && window.oveFindSelection.onMatch(matchedSearchLayer, findTool);\n  return {\n    matchesTotal: matchesTotal,\n    searchLayers: searchLayers,\n    matchedSearchLayer: matchedSearchLayer\n  };\n});",
+  },
+  {
     // The alignment view's cmd+C listener is added in the constructor and the
     // flag its removal tests is the return of addEventListener, i.e. undefined,
     // so it was never taken off the document again.
