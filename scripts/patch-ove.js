@@ -120,6 +120,22 @@ const patches = [
     to: "(window.oveCdsTranslations ? window.oveCdsTranslations(cdsFeatures, sequence, isCircular) : Object(lodash[\"reduce\"])(cdsFeatures, function (acc, cdsFeature) {\n    acc[cdsFeature.id] = translationsSelector_extends({}, cdsFeature, {\n      translationType: \"CDS Feature\"\n    });\n    return acc;\n  }, {}))",
   },
   {
+    // The alignment view's cmd+C listener is added in the constructor and the
+    // flag its removal tests is the return of addEventListener, i.e. undefined,
+    // so it was never taken off the document again.
+    name: "the alignment's cmd+C listener goes away with the alignment",
+    from: "_this.onShortcutCopy = document.addEventListener(\"keydown\", _this.handleAlignmentCopy);",
+    to: "document.addEventListener(\"keydown\", _this.handleAlignmentCopy);\n    // addEventListener returns undefined, so the flag componentWillUnmount\n    // tests before removing the listener was never set and the listener\n    // outlived every alignment view that had ever been opened\n    _this.onShortcutCopy = true;",
+  },
+  {
+    // ...and while it is there it only answers for the alignment when there is
+    // actually a selection in the alignment. Otherwise cmd+C anywhere in the
+    // editor returned every alignment track as FASTA instead of the selection.
+    name: "the alignment only takes cmd+C when something in it is selected",
+    from: "      if (event.key === \"c\" && !event.shiftKey && (event.metaKey === true || event.ctrlKey === true)) {",
+    to: "      var oveAlignSel = ((((_this.props.store.getState().VectorEditor || {}).__allEditorsOptions || {}).alignments || {})[_this.props.id] || {}).selectionLayer || {};\n      if (event.key === \"c\" && !event.shiftKey && (event.metaKey === true || event.ctrlKey === true) && oveAlignSel.start >= 0 && oveAlignSel.end >= 0) {",
+  },
+  {
     // An ORF translation that spans exactly the bases of a CDS translation we
     // already draw is the same protein twice, one row above the other.
     name: "an ORF translation that repeats a CDS translation is not drawn twice",
