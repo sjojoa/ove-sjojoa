@@ -113,3 +113,42 @@
 .dark-mode .ove-track-stats {
   color: #a7b6c2;
 }
+
+/* ---- assembly designer (one tab per piece) ---- */
+.ove-ad-body { display: flex; flex-direction: column; height: 72vh; min-height: 460px; }
+.ove-ad-tabs { display: flex; gap: 4px; border-bottom: 1px solid #d8e1e8; padding: 0 2px; }
+.ove-ad-tab {
+  padding: 6px 15px; border: 1px solid #d8e1e8; border-bottom: none;
+  border-radius: 4px 4px 0 0; background: #edf2f6; color: #394b59;
+  cursor: pointer; position: relative; top: 1px; white-space: nowrap;
+}
+.ove-ad-tab:hover { background: #e1e8ed; }
+.ove-ad-tab-active { background: #fff; border-color: #137cbd; color: #137cbd; font-weight: 600; }
+.ove-ad-tab-add { padding: 6px 11px; color: #5c7080; }
+.ove-ad-split { display: flex; flex: 1; min-height: 0; }
+.ove-ad-map { flex: 1; min-width: 0; border-right: 1px solid #d8e1e8; position: relative; overflow: hidden; }
+.ove-ad-map .veToolbar { display: none !important; }
+.ove-ad-panel { width: 372px; padding: 10px 12px; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.ove-ad-panel-wide { width: 100%; }
+.ove-ad-label { font-size: 11px; font-weight: 600; color: #5c7080; text-transform: uppercase; }
+.ove-ad-methods { display: flex; flex-direction: column; gap: 2px; }
+.ove-ad-radio { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.ove-ad-list { border: 1px solid #d8e1e8; border-radius: 3px; height: 150px; overflow: auto; background: #fff; }
+.ove-ad-row { padding: 5px 8px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; }
+.ove-ad-row:hover { background: #e1e8ed; }
+.ove-ad-row-on, .ove-ad-row-on:hover { background: #137cbd; color: #fff; }
+.ove-ad-size { opacity: 0.75; white-space: nowrap; }
+.ove-ad-foot { margin-top: auto; font-size: 11px; color: #5c7080; }
+.ove-ad-primer { display: flex; flex-direction: column; gap: 3px; margin-bottom: 6px; }
+.ove-ad-combo { position: relative; }
+.ove-ad-menu {
+  position: absolute; left: 0; right: 0; top: 100%; z-index: 5; display: none;
+  background: #fff; border: 1px solid #d8e1e8; border-radius: 0 0 3px 3px;
+  max-height: 140px; overflow: auto; box-shadow: 0 2px 6px rgba(16, 22, 26, 0.2);
+}
+.ove-ad-menu-row { padding: 4px 8px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
+.ove-ad-menu-row:hover { background: #e1e8ed; }
+.ove-ad-menu-seq { color: #5c7080; font-family: monospace; font-size: 10px; }
+.dark-mode .ove-ad-tab { background: #30404d; color: #bfccd6; border-color: #394b59; }
+.dark-mode .ove-ad-tab-active { background: #293742; color: #48aff0; border-color: #48aff0; }
+.dark-mode .ove-ad-list, .dark-mode .ove-ad-menu { background: #293742; border-color: #394b59; }

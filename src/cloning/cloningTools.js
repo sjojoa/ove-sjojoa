@@ -2622,7 +2622,7 @@
       { text: "Site-Directed Mutagenesis…", icon: "edit", onClick: () => open("mutagenesis") },
       "--",
       { text: "Restriction Cloning (digest + ligate)…", icon: "cut", onClick: () => open("restriction") },
-      { text: "Gibson / HiFi Assembly…", icon: "build", onClick: () => open("gibson") },
+      { text: "Gibson / HiFi Assembly…", icon: "build", onClick: () => window.oveAssemblyDesigner.open({ template: window.oveTabs.getActive() }) },
       { text: "Golden Gate / MoClo Assembly…", icon: "layout-hierarchy", onClick: () => open("goldenGate") },
       "--",
       { text: "Enzymes on the Map…", icon: "th-list", onClick: () => open("enzymes") },
