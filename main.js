@@ -938,6 +938,74 @@ ipcMain.handle("ove_openFilePicker", async (event) => {
   return filePaths.length;
 });
 
+// Parts library (#48): read sequences for their features without opening them
+// as tabs. A folder is walked, since pointing it at a sequences directory in
+// one go is the whole point; the depth and count caps keep a stray home
+// directory from turning this into a disk crawl.
+const LIBRARY_FILE_CAP = 500;
+async function collectSequencePaths(roots) {
+  const exts = new Set([".gb", ".gbk", ".genbank", ".dna", ".fa", ".fasta", ".seq", ".ape"]);
+  const out = [];
+  const walk = async (dir, depth) => {
+    if (out.length >= LIBRARY_FILE_CAP || depth > 6) return;
+    let entries;
+    try {
+      entries = await fs.promises.readdir(dir, { withFileTypes: true });
+    } catch (error) {
+      return;
+    }
+    for (const entry of entries) {
+      if (out.length >= LIBRARY_FILE_CAP) return;
+      if (entry.name.startsWith(".")) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) await walk(full, depth + 1);
+      else if (exts.has(path.extname(entry.name).toLowerCase())) out.push(full);
+    }
+  };
+  for (const root of roots) {
+    let stat;
+    try {
+      stat = await fs.promises.stat(root);
+    } catch (error) {
+      continue;
+    }
+    if (stat.isDirectory()) await walk(root, 0);
+    else out.push(root);
+  }
+  return out;
+}
+
+ipcMain.handle("ove_readSequencesForLibrary", async (event) => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(
+    BrowserWindow.fromWebContents(event.sender),
+    {
+      title: "Add files or folders to the parts library",
+      buttonLabel: "Add to Library",
+      properties: ["openFile", "openDirectory", "multiSelections"],
+    }
+  );
+  if (canceled) return { canceled: true, sequences: [] };
+  const paths = await collectSequencePaths(filePaths);
+  const sequences = [];
+  for (const filePath of paths) {
+    try {
+      const seqJson = await getSeqJsonFromPath(filePath);
+      if (seqJson && seqJson.sequence) {
+        // only what the library needs; whole parsed files would be a lot to post
+        sequences.push({
+          name: seqJson.name,
+          sequence: seqJson.sequence,
+          circular: seqJson.circular,
+          features: seqJson.features,
+        });
+      }
+    } catch (error) {
+      // a file that will not parse is simply not in the library
+    }
+  }
+  return { canceled: false, sequences, scanned: paths.length };
+});
+
 ipcMain.handle("ove_showSaveDialog", async (event, opts) => {
   // A "~/..." default path is not expanded by Electron -- it becomes a folder
   // literally named "~", relative to wherever the app was started -- so the

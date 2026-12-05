@@ -120,6 +120,15 @@ const patches = [
     to: "(window.oveCdsTranslations ? window.oveCdsTranslations(cdsFeatures, sequence, isCircular) : Object(lodash[\"reduce\"])(cdsFeatures, function (acc, cdsFeature) {\n    acc[cdsFeature.id] = translationsSelector_extends({}, cdsFeature, {\n      translationType: \"CDS Feature\"\n    });\n    return acc;\n  }, {}))",
   },
   {
+    // updateEditor hard-codes disregardUndo, so anything written through the
+    // public editor API lands outside the undo stack. The meta argument the
+    // underlying function already takes is simply never passed on; with it,
+    // a caller can ask for its change to be undoable (#48).
+    name: "editor.updateEditor can ask for its change to be undoable",
+    from: "  editor.updateEditor = function (values) {\n    updateEditor(createVectorEditor_store, editorName, values);\n  };",
+    to: "  editor.updateEditor = function (values, extraMeta) {\n    updateEditor(createVectorEditor_store, editorName, values, extraMeta);\n  };",
+  },
+  {
     // How much of each read actually matched. The space under a read's name was
     // empty, and "is this clone right" is the first thing anyone asks of an
     // alignment, so the count goes there rather than in a separate report.

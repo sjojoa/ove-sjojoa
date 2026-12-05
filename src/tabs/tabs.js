@@ -261,6 +261,8 @@
       editor: null,
     };
     docs.push(doc);
+    // every sequence you open feeds the auto-annotate parts library (#48)
+    if (window.ovePartsLibrary) window.ovePartsLibrary.harvest(doc.seqJson);
     if (makeActive || docs.length === 1) activate(id);
     else renderStrip();
     return doc;

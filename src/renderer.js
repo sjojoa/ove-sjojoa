@@ -10,7 +10,9 @@ const MENU_FILTER = (menu) =>
   window.oveFileMenu.menuFilter(
     window.oveMenuLabels.menuFilter(
       window.oveTaggedExport.menuFilter(
-        window.oveImport.menuFilter(window.oveCloning.menuFilter(menu))
+        window.oveImport.menuFilter(
+          window.oveCloning.menuFilter(window.ovePartsLibrary.menuFilter(menu))
+        )
       )
     )
   );
