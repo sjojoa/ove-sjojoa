@@ -129,7 +129,7 @@
 .ove-ad-map { flex: 1; min-width: 0; border-right: 1px solid #d8e1e8; position: relative; overflow: hidden; }
 .ove-ad-map .veToolbar { display: none !important; }
 .ove-ad-panel { width: 372px; padding: 10px 12px; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
-.ove-ad-panel-wide { width: 100%; }
+.ove-ad-panel-wide { width: 520px; }
 .ove-ad-label { font-size: 11px; font-weight: 600; color: #5c7080; text-transform: uppercase; }
 .ove-ad-methods { display: flex; flex-direction: column; gap: 2px; }
 .ove-ad-radio { display: flex; gap: 6px; align-items: center; cursor: pointer; }
@@ -152,3 +152,12 @@
 .dark-mode .ove-ad-tab { background: #30404d; color: #bfccd6; border-color: #394b59; }
 .dark-mode .ove-ad-tab-active { background: #293742; color: #48aff0; border-color: #48aff0; }
 .dark-mode .ove-ad-list, .dark-mode .ove-ad-menu { background: #293742; border-color: #394b59; }
+
+/* a modeless dialog floats over the editor without blocking it */
+.ove-cl-overlay.ove-cl-modeless { pointer-events: none; background: transparent; }
+.ove-cl-overlay.ove-cl-modeless .ove-cl-dialog { pointer-events: auto; }
+/* the circular map takes its diameter from its container's width, so the box
+   it lives in is kept square or the circle runs off the bottom */
+.ove-ad-map { display: flex; justify-content: center; }
+.ove-ad-square { height: 100%; aspect-ratio: 1 / 1; max-width: 100%; position: relative; }
+.ove-ad-swatch { display: inline-block; width: 11px; height: 11px; border-radius: 2px; }

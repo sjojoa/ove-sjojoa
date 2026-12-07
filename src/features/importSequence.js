@@ -22,7 +22,7 @@
     return size(seq.features) + size(seq.primers) + size(seq.parts);
   };
 
-  function open() {
+  function open(onAdded) {
     const UI = ui();
     if (!UI || !window.oveTabs) return;
     const { h, button, toast } = UI;
@@ -112,13 +112,16 @@
       const seqs = parsed.sequences || [];
       if (!seqs.length) return;
       const circular = topology.select.value === "circular";
+      let first = null;
       seqs.forEach((seq, i) => {
         const seqJson = Object.assign({}, seq, { circular });
         // one name field, so it names the first sequence; a multi-record paste
         // keeps the names it came with
         if (i === 0 && nameInput.value.trim()) seqJson.name = nameInput.value.trim();
-        window.oveTabs.addDoc({ seqJson, activate: i === 0 });
+        const doc = window.oveTabs.addDoc({ seqJson, activate: i === 0 });
+        if (i === 0) first = doc;
       });
+      if (onAdded && first) onAdded(first);
       if (parsed.warnings.length) window.oveTabs.warn("Imported", parsed.warnings);
       toast(
         seqs.length === 1

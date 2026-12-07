@@ -21,16 +21,21 @@
     return el;
   }
 
-  function openDialog({ title, width = 760, body, footer, onClose }) {
+  function openDialog({ title, width = 760, body, footer, onClose, modeless }) {
     const close = () => {
       document.removeEventListener("keydown", onKey);
       overlay.remove();
       onClose && onClose();
     };
-    const onKey = (e) => e.key === "Escape" && close();
+    // a modeless dialog stays put while you work in the editor behind it, so
+    // neither Escape nor a click outside may take it away
+    const onKey = (e) => !modeless && e.key === "Escape" && close();
     const overlay = h(
       "div",
-      { className: "ove-cl-overlay", onMousedown: (e) => e.target === overlay && close() },
+      {
+        className: `ove-cl-overlay${modeless ? " ove-cl-modeless" : ""}`,
+        onMousedown: (e) => !modeless && e.target === overlay && close(),
+      },
       h(
         "div",
         { className: "ove-cl-dialog bp3-card bp3-elevation-4", style: { width: `${width}px` } },

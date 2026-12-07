@@ -26,6 +26,18 @@
 
   let state = null;
 
+  function closeProbes() {
+    if (!state) return;
+    ["probe", "productProbe"].forEach((key) => {
+      try {
+        state[key] && state[key].close();
+      } catch (e) {
+        /* already gone */
+      }
+      state[key] = null;
+    });
+  }
+
   const sourceDocs = () =>
     (window.oveTabs.docs || []).filter((d) => {
       const sd = d.editor ? d.editor.getState().sequenceData : d.seqJson;
@@ -53,16 +65,23 @@
   function open({ template } = {}) {
     const docs = sourceDocs();
     if (!docs.length) return U().toast("Open a sequence first", "warning");
-    const start = docs.find((d) => d.id === (template && template.id)) || window.oveTabs.getActive() || docs[0];
+    if (document.querySelector(".ove-ad-body")) return; // already up
 
-    state = {
-      tabs: [{ kind: "vector", spec: newSpec(start, "vector") }],
-      active: 0,
-      overlap: 25,
-      targetTm: 60,
-      productName: `${(seqOfDoc(start).name || "assembly").replace(/\.\w+$/, "")}_assembly`,
-      probe: null,
-    };
+    // Reopening picks up where you left off: the designer survives being
+    // closed so you can go and look at something in the editor first.
+    if (!state) {
+      const start =
+        docs.find((d) => d.id === (template && template.id)) || window.oveTabs.getActive() || docs[0];
+      state = {
+        tabs: [{ kind: "vector", spec: newSpec(start, "vector") }],
+        active: 0,
+        overlap: 25,
+        targetTm: 60,
+        productName: `${(seqOfDoc(start).name || "assembly").replace(/\.\w+$/, "")}_assembly`,
+      };
+    }
+    state.probe = null;
+    state.productProbe = null;
 
     const strip = U().h("div", { className: "ove-ad-tabs" });
     const mapHost = U().h("div", { className: "ove-ad-map" });
@@ -78,13 +97,17 @@
       title: "Gibson / HiFi Assembly",
       width: 1120,
       body,
+      modeless: true,
+      footer: U().row(
+        U().button("Close (keeps your progress)", () => dlg.close()),
+        U().button("Start over", () => {
+          state = null;
+          dlg.close();
+        }, { icon: "trash" })
+      ),
       onClose: () => {
-        try {
-          state.probe && state.probe.close();
-        } catch (e) {
-          /* already gone */
-        }
-        state = null;
+        closeProbes();
+        // state is deliberately kept; "Start over" is the way to drop it
       },
     });
 
@@ -99,14 +122,11 @@
   function render(strip, mapHost, panel, dlg) {
     renderStrip(strip);
     panel.innerHTML = "";
+    panel.classList.toggle("ove-ad-panel-wide", state.active === "product");
     if (state.active === "product") {
-      mapHost.style.display = "none";
-      panel.classList.add("ove-ad-panel-wide");
-      renderProduct(panel, dlg);
+      renderProduct(mapHost, panel, dlg);
       return;
     }
-    mapHost.style.display = "";
-    panel.classList.remove("ove-ad-panel-wide");
     renderSource(mapHost, panel);
   }
 
@@ -161,7 +181,10 @@
     const h = U().h;
 
     if (!state.probe) {
-      state.probe = window.createVectorEditor(mapHost, {
+      mapHost.innerHTML = "";
+      const square = U().h("div", { className: "ove-ad-square" });
+      mapHost.appendChild(square);
+      state.probe = window.createVectorEditor(square, {
         editorName: "OveAssemblyDesigner",
         readOnly: true,
         showMenuBar: false,
@@ -170,15 +193,30 @@
 
     const paint = () => {
       const pick = AP().chosen(spec, deps());
+      const colour = PIECE_COLORS[state.active % PIECE_COLORS.length];
       state.probe.updateEditor({
-        sequenceData: spec.source,
-        // Linear leads: the circular view sizes itself from its own
-        // measurement and gets clipped in a pane this shape, and a span
-        // highlighted on a line reads more plainly than an arc anyway
+        sequenceData: {
+          ...spec.source,
+          lineageAnnotations: pick
+            ? [
+                {
+                  id: "ove-ad-chosen",
+                  name: state.active === 0 ? "kept" : "insert",
+                  type: "misc_feature",
+                  start: pick.range.start,
+                  end: pick.range.end,
+                  forward: !spec.flip,
+                  strand: spec.flip ? -1 : 1,
+                  color: colour,
+                  notes: {},
+                },
+              ]
+            : [],
+        },
         panelsShown: [
           [
-            { id: "rail", name: "Linear", active: true },
-            { id: "circular", name: "Map" },
+            { id: "circular", name: "Map", active: true },
+            { id: "rail", name: "Linear" },
             { id: "sequence", name: "Sequence" },
           ],
         ],
@@ -192,13 +230,8 @@
 
     // --- which sequence
     const docs = sourceDocs();
-    const picker = U().select(
-      docs.map((d) => ({ value: d.id, label: d.name })),
-      spec.docId,
-      { width: 330 }
-    );
-    picker.select.addEventListener("change", () => {
-      const doc = docs.find((d) => d.id === picker.select.value);
+    const useDoc = (doc) => {
+      if (!doc) return redraw();
       spec.docId = doc.id;
       spec.source = seqOfDoc(doc);
       spec.choice = 0;
@@ -206,6 +239,32 @@
       spec.region = null;
       spec.regionText = null;
       redraw();
+    };
+    const picker = U().select(
+      docs
+        .map((d) => ({ value: d.id, label: d.name }))
+        .concat([
+          { value: "__open", label: "Open a file\u2026" },
+          { value: "__paste", label: "Paste a sequence\u2026" },
+        ]),
+      spec.docId,
+      { width: 330 }
+    );
+    picker.select.addEventListener("change", async () => {
+      const value = picker.select.value;
+      if (value === "__open") {
+        // the picker opens the files as tabs, as File > Open does
+        const before = new Set(sourceDocs().map((d) => d.id));
+        await window.api.send("ove_openFilePicker");
+        useDoc(sourceDocs().find((d) => !before.has(d.id)));
+        return;
+      }
+      if (value === "__paste") {
+        window.oveImport.open((doc) => useDoc(doc));
+        picker.select.value = spec.docId; // until the paste lands
+        return;
+      }
+      useDoc(docs.find((d) => d.id === value));
     });
     panel.appendChild(U().field(state.active === 0 ? "Vector" : "Fragment", picker.el));
 
@@ -462,7 +521,32 @@
   }
 
   // ------------------------------------------------------------- product
-  function renderProduct(panel, dlg) {
+  // A colour per piece, so the vector and each fragment are told apart at a
+  // glance. View-only: these never reach the saved file.
+  const PIECE_COLORS = ["#7961DB", "#29A634", "#D9822B", "#2965CC", "#D13913", "#00B3A4", "#9BBF30"];
+
+  function pieceAnnotations(result, pieces) {
+    const out = [];
+    let at = 0;
+    pieces.forEach((p, i) => {
+      const len = p.seqData.sequence.length;
+      out.push({
+        id: `ove-ad-piece-${i}`,
+        name: i === 0 ? `${p.seqData.name} (vector)` : p.seqData.name,
+        type: "misc_feature",
+        start: at,
+        end: at + len - 1,
+        forward: true,
+        strand: 1,
+        color: PIECE_COLORS[i % PIECE_COLORS.length],
+        notes: {},
+      });
+      at += len;
+    });
+    return out;
+  }
+
+  function renderProduct(mapHost, panel, dlg) {
     const pieces = state.tabs.map((t) => ({
       seqData: AP().pieceSeqData(t.spec, deps()),
       reverse: false, // the flip is already baked into the piece
@@ -470,6 +554,8 @@
     }));
     const missing = pieces.filter((p) => !p.seqData);
     if (missing.length || pieces.length < 2) {
+      mapHost.innerHTML = "";
+      state.productProbe = null;
       panel.appendChild(
         U().callout(
           pieces.length < 2
@@ -516,11 +602,45 @@
     const joins = PV().homology(withTails, { circular: true, tm: D().tm });
     const faults = PV().problems(joins, { minOverlap: Math.min(15, state.overlap) });
 
+    if (!state.productProbe) {
+      mapHost.innerHTML = "";
+      const square = U().h("div", { className: "ove-ad-square" });
+      mapHost.appendChild(square);
+      state.productProbe = window.createVectorEditor(square, {
+        editorName: "OveAssemblyProduct",
+        readOnly: true,
+        showMenuBar: false,
+      });
+    }
+    state.productProbe.updateEditor({
+      sequenceData: {
+        ...result.construct,
+        name: state.productName,
+        lineageAnnotations: pieceAnnotations(result, pieces),
+      },
+      panelsShown: [
+        [
+          { id: "circular", name: "Map", active: true },
+          { id: "rail", name: "Linear" },
+          { id: "sequence", name: "Sequence" },
+        ],
+      ],
+      selectionLayer: { start: -1, end: -1 },
+    });
+
     panel.appendChild(
       U().section(
         "Pieces",
         U().table(
           [
+            {
+              title: "",
+              render: (_, i) =>
+                U().h("span", {
+                  className: "ove-ad-swatch",
+                  style: { background: PIECE_COLORS[i % PIECE_COLORS.length] },
+                }),
+            },
             { title: "#", render: (_, i) => (i === 0 ? "vector" : i) },
             { title: "Piece", render: (p) => p.seqData.name },
             { title: "From", render: (p) => p.spec.source.name },
