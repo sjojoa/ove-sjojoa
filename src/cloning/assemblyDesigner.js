@@ -26,25 +26,27 @@
 
   let state = null;
 
-  function closeProbes() {
-    if (!state) return;
-    ["probe", "productProbe"].forEach((key) => {
-      try {
-        state[key] && state[key].close();
-      } catch (e) {
-        /* already gone */
-      }
-      state[key] = null;
-    });
+  const sourceDocs = () => (state && state.sources) || [];
+
+  const seqOfDoc = (doc) => doc && doc.seqJson;
+
+  // snapshot of the editor window's tabs, to send to the designer window
+  function tabsAsSources() {
+    return (window.oveTabs.docs || [])
+      .map((d) => ({
+        id: d.id,
+        name: d.name,
+        seqJson: d.editor ? d.editor.getState().sequenceData : d.seqJson,
+      }))
+      .filter((d) => d.seqJson && d.seqJson.sequence && d.seqJson.sequence.length);
   }
 
-  const sourceDocs = () =>
-    (window.oveTabs.docs || []).filter((d) => {
-      const sd = d.editor ? d.editor.getState().sequenceData : d.seqJson;
-      return sd && sd.sequence && sd.sequence.length;
-    });
-
-  const seqOfDoc = (doc) => (doc.editor ? doc.editor.getState().sequenceData : doc.seqJson);
+  let addedCount = 0;
+  function addSource(seqJson) {
+    const doc = { id: `added${++addedCount}`, name: seqJson.name || `sequence ${addedCount}`, seqJson };
+    state.sources = state.sources.concat([doc]);
+    return doc;
+  }
 
   function newSpec(doc, name) {
     return {
@@ -62,69 +64,103 @@
   }
 
   // ------------------------------------------------------------- the dialog
+  // From the editor window: hand the designer window the sequences and let the
+  // main process raise it. Nothing is rendered here.
   function open({ template } = {}) {
-    const docs = sourceDocs();
-    if (!docs.length) return U().toast("Open a sequence first", "warning");
-    if (document.querySelector(".ove-ad-body")) return; // already up
+    const sources = tabsAsSources();
+    if (!sources.length) return U().toast("Open a sequence first", "warning");
+    const active = window.oveTabs.getActive();
+    window.api.send("ove_openAssemblyWindow", {
+      sources,
+      startId: (template && template.id) || (active && active.id) || sources[0].id,
+    });
+  }
 
-    // Reopening picks up where you left off: the designer survives being
-    // closed so you can go and look at something in the editor first.
-    if (!state) {
-      const start =
-        docs.find((d) => d.id === (template && template.id)) || window.oveTabs.getActive() || docs[0];
-      state = {
-        tabs: [{ kind: "vector", spec: newSpec(start, "vector") }],
-        active: 0,
-        overlap: 25,
-        targetTm: 60,
-        productName: `${(seqOfDoc(start).name || "assembly").replace(/\.\w+$/, "")}_assembly`,
-      };
+  // In the designer's own window: take over the page.
+  async function boot() {
+    const payload = (await window.api.send("ove_assemblyReady")) || { sources: [] };
+    window.api.on("ove_assemblySources", (p) => {
+      // the editor window reopened us: refresh what we can build from, but
+      // never throw away an assembly in progress
+      if (!state) return;
+      state.sources = mergeSources(state.sources, p.sources);
+      state.render && state.render();
+    });
+    start(payload);
+  }
+
+  function mergeSources(existing, incoming) {
+    const byId = new Map((existing || []).map((d) => [d.id, d]));
+    (incoming || []).forEach((d) => byId.set(d.id, d));
+    return [...byId.values()];
+  }
+
+  function start(payload) {
+    const sources = payload.sources || [];
+    if (!sources.length) {
+      document.body.appendChild(
+        U().h("div", { className: "ove-ad-empty" }, "Open a sequence in the editor first, then reopen this window.")
+      );
+      return;
     }
-    state.probe = null;
-    state.productProbe = null;
+    const startDoc = sources.find((d) => d.id === payload.startId) || sources[0];
+    state = {
+      sources,
+      tabs: [{ kind: "vector", spec: newSpec(startDoc, "vector") }],
+      active: 0,
+      overlap: 25,
+      targetTm: 60,
+      productName: `${(seqOfDoc(startDoc).name || "assembly").replace(/\.\w+$/, "")}_assembly`,
+      probe: null,
+      mapKind: null,
+    };
 
     const strip = U().h("div", { className: "ove-ad-tabs" });
     const mapHost = U().h("div", { className: "ove-ad-map" });
     const panel = U().h("div", { className: "ove-ad-panel" });
     const body = U().h(
       "div",
-      { className: "ove-ad-body" },
+      { className: "ove-ad-body ove-ad-window" },
       strip,
       U().h("div", { className: "ove-ad-split" }, mapHost, panel)
     );
-
-    const dlg = U().openDialog({
-      title: "Gibson / HiFi Assembly",
-      width: 1120,
-      body,
-      modeless: true,
-      footer: U().row(
-        U().button("Close (keeps your progress)", () => dlg.close()),
-        U().button("Start over", () => {
-          state = null;
-          dlg.close();
-        }, { icon: "trash" })
-      ),
-      onClose: () => {
-        closeProbes();
-        // state is deliberately kept; "Start over" is the way to drop it
-      },
-    });
-
-    state.render = () => render(strip, mapHost, panel, dlg);
+    document.body.appendChild(body);
+    state.render = () => render(strip, mapHost, panel);
     state.render();
     // the map measures its container on mount, which happens before the
-    // dialog has been laid out; nudge it once the size is real
+    // window has been laid out; nudge it once the size is real
     setTimeout(() => window.dispatchEvent(new Event("resize")), 60);
   }
 
   // ------------------------------------------------------------- rendering
-  function render(strip, mapHost, panel, dlg) {
+  // One editor owns the map pane at a time. The source tabs and the Product
+  // tab show different sequences, so switching between them tears the old one
+  // down -- otherwise the pane keeps whichever editor built its DOM last.
+  function mapEditor(kind, mapHost) {
+    if (state.mapKind === kind && state.probe) return state.probe;
+    try {
+      state.probe && state.probe.close();
+    } catch (e) {
+      /* already gone */
+    }
+    mapHost.innerHTML = "";
+    const square = U().h("div", { className: "ove-ad-square" });
+    mapHost.appendChild(square);
+    state.mapKind = kind;
+    state.probe = window.createVectorEditor(square, {
+      editorName: kind === "product" ? "OveAssemblyProduct" : "OveAssemblyDesigner",
+      readOnly: true,
+      showMenuBar: false,
+    });
+    return state.probe;
+  }
+
+  function render(strip, mapHost, panel) {
     renderStrip(strip);
     panel.innerHTML = "";
     panel.classList.toggle("ove-ad-panel-wide", state.active === "product");
     if (state.active === "product") {
-      renderProduct(mapHost, panel, dlg);
+      renderProduct(mapHost, panel);
       return;
     }
     renderSource(mapHost, panel);
@@ -180,21 +216,12 @@
     const spec = t.spec;
     const h = U().h;
 
-    if (!state.probe) {
-      mapHost.innerHTML = "";
-      const square = U().h("div", { className: "ove-ad-square" });
-      mapHost.appendChild(square);
-      state.probe = window.createVectorEditor(square, {
-        editorName: "OveAssemblyDesigner",
-        readOnly: true,
-        showMenuBar: false,
-      });
-    }
+    const probe = mapEditor("source", mapHost);
 
     const paint = () => {
       const pick = AP().chosen(spec, deps());
       const colour = PIECE_COLORS[state.active % PIECE_COLORS.length];
-      state.probe.updateEditor({
+      probe.updateEditor({
         sequenceData: {
           ...spec.source,
           lineageAnnotations: pick
@@ -253,15 +280,18 @@
     picker.select.addEventListener("change", async () => {
       const value = picker.select.value;
       if (value === "__open") {
-        // the picker opens the files as tabs, as File > Open does
-        const before = new Set(sourceDocs().map((d) => d.id));
-        await window.api.send("ove_openFilePicker");
-        useDoc(sourceDocs().find((d) => !before.has(d.id)));
+        const seqs = await window.api.send("ove_pickSequenceFiles", { multi: true });
+        picker.select.value = spec.docId;
+        if (!seqs || !seqs.length) return redraw();
+        useDoc(seqs.map(addSource)[0]);
         return;
       }
       if (value === "__paste") {
-        window.oveImport.open((doc) => useDoc(doc));
         picker.select.value = spec.docId; // until the paste lands
+        window.oveImport.open({
+          addSequence: (seqJson) => addSource(seqJson),
+          onAdded: (doc) => useDoc(doc),
+        });
         return;
       }
       useDoc(docs.find((d) => d.id === value));
@@ -546,7 +576,7 @@
     return out;
   }
 
-  function renderProduct(mapHost, panel, dlg) {
+  function renderProduct(mapHost, panel) {
     const pieces = state.tabs.map((t) => ({
       seqData: AP().pieceSeqData(t.spec, deps()),
       reverse: false, // the flip is already baked into the piece
@@ -554,8 +584,14 @@
     }));
     const missing = pieces.filter((p) => !p.seqData);
     if (missing.length || pieces.length < 2) {
+      try {
+        state.probe && state.probe.close();
+      } catch (e) {
+        /* already gone */
+      }
       mapHost.innerHTML = "";
-      state.productProbe = null;
+      state.probe = null;
+      state.mapKind = null;
       panel.appendChild(
         U().callout(
           pieces.length < 2
@@ -602,17 +638,7 @@
     const joins = PV().homology(withTails, { circular: true, tm: D().tm });
     const faults = PV().problems(joins, { minOverlap: Math.min(15, state.overlap) });
 
-    if (!state.productProbe) {
-      mapHost.innerHTML = "";
-      const square = U().h("div", { className: "ove-ad-square" });
-      mapHost.appendChild(square);
-      state.productProbe = window.createVectorEditor(square, {
-        editorName: "OveAssemblyProduct",
-        readOnly: true,
-        showMenuBar: false,
-      });
-    }
-    state.productProbe.updateEditor({
+    mapEditor("product", mapHost).updateEditor({
       sequenceData: {
         ...result.construct,
         name: state.productName,
@@ -693,10 +719,12 @@
       U().row(
         U().button(
           `Create ${result.construct.sequence.length} bp product`,
-          () => {
-            window.oveTabs.addDoc({ seqJson: { ...result.construct, name: state.productName } });
-            dlg.close();
-            U().toast(`${state.productName} opened in a new tab`);
+          async () => {
+            await window.api.send("ove_assemblyProduct", {
+              ...result.construct,
+              name: state.productName,
+            });
+            U().toast(`${state.productName} opened in the editor window`);
           },
           { intent: "primary", small: false }
         ),
@@ -717,5 +745,5 @@
     return "PCR (own primers)";
   }
 
-  window.oveAssemblyDesigner = { open };
+  window.oveAssemblyDesigner = { open, boot };
 })();

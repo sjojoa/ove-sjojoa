@@ -23,6 +23,8 @@ const INBOUND = [
   // File > Version History: the menu asking this window which file is in
   // front, and what to do with its history (#6)
   "ove_menuHistory",
+  // the editor window handing the assembly designer its sequences
+  "ove_assemblySources",
 ];
 
 contextBridge.exposeInMainWorld("api", {
@@ -40,6 +42,10 @@ contextBridge.exposeInMainWorld("api", {
 // through "ove_addTab" like every other tab.
 const urlParams = new URLSearchParams(global.location.search);
 contextBridge.exposeInMainWorld("oveHasPendingTab", urlParams.get("pending") === "1");
+
+// A window opened for the assembly designer runs that instead of the editor,
+// so the two are real, separate windows rather than a panel on top of one.
+contextBridge.exposeInMainWorld("oveIsAssemblyWindow", urlParams.get("assembly") === "1");
 
 // function getParameterByName(name, url ) {
 //   name = name.replace(/[\[\]]/g, '\\$&');

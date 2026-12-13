@@ -1006,6 +1006,55 @@ ipcMain.handle("ove_readSequencesForLibrary", async (event) => {
   return { canceled: false, sequences, scanned: paths.length };
 });
 
+// ---------------------------------------------- the assembly designer window
+// It is a real window, not a panel floating over the editor: you can put it
+// behind the editor, move it to another screen, and it keeps its own state.
+let assemblyWindow = null;
+let assemblyPayload = null;
+let assemblyOrigin = null;
+
+ipcMain.handle("ove_openAssemblyWindow", async (event, payload) => {
+  assemblyPayload = payload || { sources: [] };
+  assemblyOrigin = BrowserWindow.fromWebContents(event.sender);
+  if (assemblyWindow && !assemblyWindow.isDestroyed()) {
+    // already open: hand it the current sequences and bring it forward
+    assemblyWindow.webContents.send("ove_assemblySources", assemblyPayload);
+    assemblyWindow.show();
+    assemblyWindow.focus();
+    return true;
+  }
+  const { workAreaSize } = screen.getPrimaryDisplay();
+  assemblyWindow = new BrowserWindow({
+    width: Math.min(1280, workAreaSize.width - 60),
+    height: Math.min(900, workAreaSize.height - 60),
+    show: false,
+    title: "Gibson / HiFi Assembly",
+    webPreferences: {
+      contextIsolation: true,
+      preload: path.join(__dirname, "src/preload.js"),
+    },
+  });
+  assemblyWindow.loadFile("index.html", { query: { assembly: "1" } });
+  assemblyWindow.once("ready-to-show", () => assemblyWindow.show());
+  assemblyWindow.on("closed", () => {
+    assemblyWindow = null;
+  });
+  return true;
+});
+
+// the designer asks for its sequences once its page is up
+ipcMain.handle("ove_assemblyReady", () => assemblyPayload || { sources: [] });
+
+// the finished construct goes back to the editor window it came from
+ipcMain.handle("ove_assemblyProduct", async (event, seqJson) => {
+  if (!seqJson || !seqJson.sequence) return false;
+  const target =
+    assemblyOrigin && !assemblyOrigin.isDestroyed() ? assemblyOrigin : undefined;
+  await openInTabOrWindow({ seqJson, preferWindow: target });
+  if (target) target.show();
+  return true;
+});
+
 ipcMain.handle("ove_showSaveDialog", async (event, opts) => {
   // A "~/..." default path is not expanded by Electron -- it becomes a folder
   // literally named "~", relative to wherever the app was started -- so the

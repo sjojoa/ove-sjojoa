@@ -22,9 +22,12 @@
     return size(seq.features) + size(seq.primers) + size(seq.parts);
   };
 
-  function open(onAdded) {
+  // `onAdded` and `addSequence` are only ever passed by code; the menu calls
+  // open() with a click event, so anything not an object is ignored
+  function open(opts) {
+    const { onAdded, addSequence } = opts && typeof opts === "object" && !opts.target ? opts : {};
     const UI = ui();
-    if (!UI || !window.oveTabs) return;
+    if (!UI || (!window.oveTabs && !addSequence)) return;
     const { h, button, toast } = UI;
 
     let parsed = { sequences: [], warnings: [], format: null };
@@ -118,11 +121,12 @@
         // one name field, so it names the first sequence; a multi-record paste
         // keeps the names it came with
         if (i === 0 && nameInput.value.trim()) seqJson.name = nameInput.value.trim();
-        const doc = window.oveTabs.addDoc({ seqJson, activate: i === 0 });
+        const add = addSequence || ((json) => window.oveTabs.addDoc({ seqJson: json, activate: i === 0 }));
+        const doc = add(seqJson);
         if (i === 0) first = doc;
       });
       if (onAdded && first) onAdded(first);
-      if (parsed.warnings.length) window.oveTabs.warn("Imported", parsed.warnings);
+      if (parsed.warnings.length && window.oveTabs) window.oveTabs.warn("Imported", parsed.warnings);
       toast(
         seqs.length === 1
           ? `Imported ${seqs[0].name || "sequence"} (${bp(seqs[0].sequence.length)})`

@@ -161,3 +161,6 @@
 .ove-ad-map { display: flex; justify-content: center; }
 .ove-ad-square { height: 100%; aspect-ratio: 1 / 1; max-width: 100%; position: relative; }
 .ove-ad-swatch { display: inline-block; width: 11px; height: 11px; border-radius: 2px; }
+/* the designer filling its own window, rather than sitting in a dialog */
+.ove-ad-window { height: 100vh; padding: 8px 10px 10px; box-sizing: border-box; }
+.ove-ad-empty { padding: 30px; color: #5c7080; }
