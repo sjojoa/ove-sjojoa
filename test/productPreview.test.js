@@ -204,3 +204,62 @@ describe("PCR products", () => {
     assert.deepStrictEqual(out, []);
   });
 });
+
+describe("do the pieces actually overlap? (end homology)", () => {
+  const PV = require("../src/cloning/productPreview");
+  const D = require("../src/cloning/dnaTools");
+  const A = "ATGGCGCTGACCGAATTCGGCATTGTGCGTAGCCTGGATCAGACCTTTGCAAGCTGGAACGAT";
+  const B = "GGCCATTACGCAGTCCGGATTACGCCATGGACTGCAAGCTGGTCGAACCGTTAGCCGGTTAT";
+
+  it("finds the longest suffix of one piece that starts the next", () => {
+    assert.strictEqual(PV.sharedEnd("AAACCCGGG", "CCCGGGTTT"), "CCCGGG");
+  });
+
+  it("reports nothing shared when the ends do not match", () => {
+    assert.strictEqual(PV.sharedEnd(A, B), "");
+  });
+
+  it("is not fooled by a match that is not at the ends", () => {
+    assert.strictEqual(PV.sharedEnd("AAGGGTT", "CCGGGAA"), "");
+  });
+
+  // the case junctions() cannot see: it reads the overlap out of the finished
+  // product, where the left piece's last bases are always present
+  it("calls out two pieces that share nothing, where the product view cannot", () => {
+    const pieces = [{ name: "A", sequence: A }, { name: "B", sequence: B }];
+    const blind = PV.problems(
+      PV.junctions({ pieces, sequence: A + B, overlap: 20, circular: true }).map((j) => ({
+        ...j, tm: D.tm(j.overlap),
+      })),
+      { minOverlap: 15 }
+    );
+    assert.ok(!blind.some((p) => /A → B/.test(p.text)), "the product view sees nothing wrong with A → B");
+
+    const real = PV.problems(PV.homology(pieces, { circular: true, tm: D.tm }), { minOverlap: 15 });
+    assert.ok(
+      real.some((p) => p.level === "danger" && /A → B/.test(p.text) && /share no sequence/.test(p.text)),
+      "the homology check says the ends do not meet"
+    );
+  });
+
+  it("accepts pieces whose tails carry the neighbour's end", () => {
+    const pieces = [
+      { name: "A", sequence: B.slice(-25) + A },
+      { name: "B", sequence: A.slice(-25) + B },
+    ];
+    const rows = PV.homology(pieces, { circular: true, tm: D.tm });
+    assert.deepStrictEqual(rows.map((r) => r.length), [25, 25]);
+    assert.ok(rows.every((r) => r.tm > 48), "both overlaps melt above 48 °C");
+    assert.deepStrictEqual(PV.problems(rows, { minOverlap: 15 }), []);
+  });
+
+  it("leaves the last piece unjoined on a linear assembly", () => {
+    const pieces = [{ name: "A", sequence: A }, { name: "B", sequence: A.slice(-20) + B }];
+    assert.strictEqual(PV.homology(pieces, { circular: false, tm: D.tm }).length, 1);
+    assert.strictEqual(PV.homology(pieces, { circular: true, tm: D.tm }).length, 2);
+  });
+
+  it("has nothing to say about a single piece", () => {
+    assert.deepStrictEqual(PV.homology([{ name: "A", sequence: A }], { circular: true }), []);
+  });
+});

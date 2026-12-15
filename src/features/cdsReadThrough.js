@@ -249,9 +249,43 @@
     return out;
   }
 
+  // ------------------------------------------------- ORFs that repeat a CDS
+  // With ORF translations switched on, the ORF around an annotated gene covers
+  // exactly the bases the gene's own CDS translation already covers, so the
+  // same protein is drawn twice, one row above the other. The duplicate is
+  // dropped; an ORF that reaches further than the CDS translation is kept,
+  // since it is showing something the CDS row does not.
+
+  let cdsCache = null;
+  function cdsTranslationsCached(cdsFeatures, sequence, isCircular) {
+    if (
+      cdsCache &&
+      cdsCache.features === cdsFeatures &&
+      cdsCache.sequence === sequence &&
+      cdsCache.circular === isCircular
+    ) {
+      return cdsCache.out;
+    }
+    const out = cdsTranslations(cdsFeatures, sequence, isCircular);
+    cdsCache = { features: cdsFeatures, sequence, circular: isCircular, out };
+    return out;
+  }
+
+  function orfDuplicatesCds(orf, cdsFeatures, sequence, isCircular) {
+    if (!orf) return false;
+    const forward = orf.forward !== undefined ? !!orf.forward : orf.strand !== -1;
+    const all = cdsTranslationsCached(cdsFeatures, sequence, isCircular);
+    for (const id of Object.keys(all)) {
+      const t = all[id];
+      if (t.start === orf.start && t.end === orf.end && !!t.forward === forward) return true;
+    }
+    return false;
+  }
+
   const api = {
     extendCds,
     cdsTranslations,
+    orfDuplicatesCds,
     isReadThroughBase,
     readThroughColor,
     codonAt,
@@ -262,6 +296,8 @@
   if (typeof root !== "undefined" && root.document) {
     root.oveCdsTranslations = (cdsFeatures, sequence, isCircular) =>
       cdsTranslations(cdsFeatures, sequence, isCircular);
+    root.oveOrfDuplicatesCds = (orf, cdsFeatures, sequence, isCircular) =>
+      orfDuplicatesCds(orf, cdsFeatures, sequence, isCircular);
     root.oveReadThroughColor = (annotation, sequenceIndex, sequenceLength) =>
       isReadThroughBase(annotation, sequenceIndex, sequenceLength) ? readThroughColor : null;
   }

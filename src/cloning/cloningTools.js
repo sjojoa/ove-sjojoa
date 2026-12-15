@@ -2314,7 +2314,7 @@
   // the parent the same way, and rank by what you could actually read off a
   // gel (src/cloning/checkDigest.js does the scoring).
   function openCheckDigest({ template } = {}) {
-    const { seqData: construct, name } = current(template);
+    const { seqData: construct } = current(template);
     const CD = window.oveCheckDigest;
     const agarose = U.select(Object.keys(D.AGAROSE_RANGES).map((k) => ({ value: k, label: `${k}% agarose` })), "1", { width: 140 });
     const pairsOn = U.checkbox("also try pairs of enzymes", true);
@@ -2622,7 +2622,7 @@
       { text: "Site-Directed Mutagenesis…", icon: "edit", onClick: () => open("mutagenesis") },
       "--",
       { text: "Restriction Cloning (digest + ligate)…", icon: "cut", onClick: () => open("restriction") },
-      { text: "Gibson / HiFi Assembly…", icon: "build", onClick: () => open("gibson") },
+      { text: "Gibson / HiFi Assembly…", icon: "build", onClick: () => window.oveAssemblyDesigner.open({ template: window.oveTabs.getActive() }) },
       { text: "Golden Gate / MoClo Assembly…", icon: "layout-hierarchy", onClick: () => open("goldenGate") },
       "--",
       { text: "Enzymes on the Map…", icon: "th-list", onClick: () => open("enzymes") },

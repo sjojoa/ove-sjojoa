@@ -152,6 +152,51 @@
   }
 
   // One line per problem, worst first. Empty means the assembly looks sound.
+  // ----------------------------------------- do the pieces actually overlap?
+  // `junctions` reads each overlap out of the finished product, which assumes
+  // the assembly already works: the last bases of a piece are always there, so
+  // a junction between two pieces that share nothing still looks healthy. That
+  // assumption holds when we designed the primers and added the tails
+  // ourselves; it does not hold for pieces taken as they are -- a digest
+  // fragment, someone else's PCR product -- which is the case the assembly
+  // designer has to handle. So this works from the pieces' own sequences
+  // instead and asks what homology they really have.
+
+  // The longest suffix of `left` that is also a prefix of `right`.
+  function sharedEnd(left, right, max = 80) {
+    const a = (left || "").toUpperCase();
+    const b = (right || "").toUpperCase();
+    const limit = Math.min(max, a.length, b.length);
+    for (let k = limit; k > 0; k--) {
+      if (a.slice(a.length - k) === b.slice(0, k)) return a.slice(a.length - k);
+    }
+    return "";
+  }
+
+  // One row per junction, built from what the pieces really share. `tm` is the
+  // melting-temperature function to use, passed in so this stays pure.
+  function homology(pieces, { circular = true, tm } = {}) {
+    const list = pieces || [];
+    const n = list.length;
+    if (n < 2) return [];
+    const rows = [];
+    const last = circular ? n : n - 1;
+    for (let i = 0; i < last; i++) {
+      const left = list[i];
+      const right = list[(i + 1) % n];
+      const overlap = sharedEnd(left.sequence, right.sequence);
+      rows.push({
+        after: left.name,
+        before: right.name,
+        overlap,
+        length: overlap.length,
+        gc: gc(overlap),
+        tm: tm && overlap ? tm(overlap) : null,
+      });
+    }
+    return rows;
+  }
+
   function problems(joins, { minOverlap = 15, minTm = 48 } = {}) {
     const out = [];
     (joins || []).forEach((j) => {
@@ -162,7 +207,12 @@
           text: `${where}: the ${j.length} bp overlap appears ${j.occurrences} times in the product, so the pieces can join in the wrong order. Move the junction or lengthen the overlap.`,
         });
       }
-      if (j.length < minOverlap) {
+      if (!j.length) {
+        out.push({
+          level: "danger",
+          text: `${where}: these two pieces share no sequence at their ends, so there is nothing for the assembly to join. One of them needs a tail carrying the other's end.`,
+        });
+      } else if (j.length < minOverlap) {
         out.push({
           level: "danger",
           text: `${where}: only ${j.length} bp of overlap — below the ${minOverlap} bp this assembly was designed for.`,
@@ -214,5 +264,5 @@
     };
   }
 
-  return { layout, junctions, ligationJoins, pcrProducts, problems, summary, contextOf, occurrences, read, gc, revcomp };
+  return { layout, junctions, homology, sharedEnd, ligationJoins, pcrProducts, problems, summary, contextOf, occurrences, read, gc, revcomp };
 });

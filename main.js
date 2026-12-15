@@ -938,6 +938,123 @@ ipcMain.handle("ove_openFilePicker", async (event) => {
   return filePaths.length;
 });
 
+// Parts library (#48): read sequences for their features without opening them
+// as tabs. A folder is walked, since pointing it at a sequences directory in
+// one go is the whole point; the depth and count caps keep a stray home
+// directory from turning this into a disk crawl.
+const LIBRARY_FILE_CAP = 500;
+async function collectSequencePaths(roots) {
+  const exts = new Set([".gb", ".gbk", ".genbank", ".dna", ".fa", ".fasta", ".seq", ".ape"]);
+  const out = [];
+  const walk = async (dir, depth) => {
+    if (out.length >= LIBRARY_FILE_CAP || depth > 6) return;
+    let entries;
+    try {
+      entries = await fs.promises.readdir(dir, { withFileTypes: true });
+    } catch (error) {
+      return;
+    }
+    for (const entry of entries) {
+      if (out.length >= LIBRARY_FILE_CAP) return;
+      if (entry.name.startsWith(".")) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) await walk(full, depth + 1);
+      else if (exts.has(path.extname(entry.name).toLowerCase())) out.push(full);
+    }
+  };
+  for (const root of roots) {
+    let stat;
+    try {
+      stat = await fs.promises.stat(root);
+    } catch (error) {
+      continue;
+    }
+    if (stat.isDirectory()) await walk(root, 0);
+    else out.push(root);
+  }
+  return out;
+}
+
+ipcMain.handle("ove_readSequencesForLibrary", async (event) => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(
+    BrowserWindow.fromWebContents(event.sender),
+    {
+      title: "Add files or folders to the parts library",
+      buttonLabel: "Add to Library",
+      properties: ["openFile", "openDirectory", "multiSelections"],
+    }
+  );
+  if (canceled) return { canceled: true, sequences: [] };
+  const paths = await collectSequencePaths(filePaths);
+  const sequences = [];
+  for (const filePath of paths) {
+    try {
+      const seqJson = await getSeqJsonFromPath(filePath);
+      if (seqJson && seqJson.sequence) {
+        // only what the library needs; whole parsed files would be a lot to post
+        sequences.push({
+          name: seqJson.name,
+          sequence: seqJson.sequence,
+          circular: seqJson.circular,
+          features: seqJson.features,
+        });
+      }
+    } catch (error) {
+      // a file that will not parse is simply not in the library
+    }
+  }
+  return { canceled: false, sequences, scanned: paths.length };
+});
+
+// ---------------------------------------------- the assembly designer window
+// It is a real window, not a panel floating over the editor: you can put it
+// behind the editor, move it to another screen, and it keeps its own state.
+let assemblyWindow = null;
+let assemblyPayload = null;
+let assemblyOrigin = null;
+
+ipcMain.handle("ove_openAssemblyWindow", async (event, payload) => {
+  assemblyPayload = payload || { sources: [] };
+  assemblyOrigin = BrowserWindow.fromWebContents(event.sender);
+  if (assemblyWindow && !assemblyWindow.isDestroyed()) {
+    // already open: hand it the current sequences and bring it forward
+    assemblyWindow.webContents.send("ove_assemblySources", assemblyPayload);
+    assemblyWindow.show();
+    assemblyWindow.focus();
+    return true;
+  }
+  const { workAreaSize } = screen.getPrimaryDisplay();
+  assemblyWindow = new BrowserWindow({
+    width: Math.min(1280, workAreaSize.width - 60),
+    height: Math.min(900, workAreaSize.height - 60),
+    show: false,
+    title: "Gibson / HiFi Assembly",
+    webPreferences: {
+      contextIsolation: true,
+      preload: path.join(__dirname, "src/preload.js"),
+    },
+  });
+  assemblyWindow.loadFile("index.html", { query: { assembly: "1" } });
+  assemblyWindow.once("ready-to-show", () => assemblyWindow.show());
+  assemblyWindow.on("closed", () => {
+    assemblyWindow = null;
+  });
+  return true;
+});
+
+// the designer asks for its sequences once its page is up
+ipcMain.handle("ove_assemblyReady", () => assemblyPayload || { sources: [] });
+
+// the finished construct goes back to the editor window it came from
+ipcMain.handle("ove_assemblyProduct", async (event, seqJson) => {
+  if (!seqJson || !seqJson.sequence) return false;
+  const target =
+    assemblyOrigin && !assemblyOrigin.isDestroyed() ? assemblyOrigin : undefined;
+  await openInTabOrWindow({ seqJson, preferWindow: target });
+  if (target) target.show();
+  return true;
+});
+
 ipcMain.handle("ove_showSaveDialog", async (event, opts) => {
   // A "~/..." default path is not expanded by Electron -- it becomes a folder
   // literally named "~", relative to wherever the app was started -- so the

@@ -1,5 +1,10 @@
 const assert = require("assert");
-const { extendCds, cdsTranslations, isReadThroughBase } = require("../src/features/cdsReadThrough");
+const {
+  extendCds,
+  cdsTranslations,
+  isReadThroughBase,
+  orfDuplicatesCds,
+} = require("../src/features/cdsReadThrough");
 
 const revcomp = (s) =>
   s.split("").reverse().map((c) => ({ A: "T", T: "A", G: "C", C: "G" }[c] || c)).join("");
@@ -161,5 +166,38 @@ describe("one translation per reading frame", () => {
 
   it("returns nothing when there are no CDS features", () => {
     assert.deepStrictEqual(cdsTranslations([], SEQ, false), {});
+  });
+});
+
+describe("ORFs that repeat a CDS translation", () => {
+  // the CDS translation this sequence produces: 0..17, forward
+  const cds = { id: "a", name: "cds", start: 0, end: 14, forward: true };
+
+  it("recognises an ORF covering exactly the CDS translation", () => {
+    assert.strictEqual(
+      orfDuplicatesCds({ start: 0, end: 17, forward: true }, [cds], SEQ, false),
+      true
+    );
+  });
+
+  it("keeps an ORF that reaches further than the CDS translation", () => {
+    assert.strictEqual(
+      orfDuplicatesCds({ start: 0, end: 23, forward: true }, [cds], SEQ, false),
+      false
+    );
+  });
+
+  it("keeps an ORF on the other strand", () => {
+    assert.strictEqual(
+      orfDuplicatesCds({ start: 0, end: 17, forward: false }, [cds], SEQ, false),
+      false
+    );
+  });
+
+  it("keeps every ORF when there are no CDS features", () => {
+    assert.strictEqual(
+      orfDuplicatesCds({ start: 0, end: 17, forward: true }, [], SEQ, false),
+      false
+    );
   });
 });

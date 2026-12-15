@@ -82,3 +82,49 @@ describe("an insertion in a read on a circular template", () => {
     assert.strictEqual(res.refEnd, 179);
   });
 });
+
+describe("a read that goes more than once round the plasmid", () => {
+  const A = require("../src/alignment/localAligner.js");
+  const plasmid =
+    "ATGCGTACGATCAGCTTAGCCATCAGGATCCTTAGCAAGTCCGATTACGGCATTACCGGTTAAGCTCAGGCATCAGCATTT" +
+    "GGCCATTAGCAGTCAGCATCGGATCCATTAGCATCAGCTAGCTAACGGTCAGCTTACGCATTACGCATCAGCATTAGGCAT" +
+    "CCGGATTACAGCATCAGGCATTACGCATCAGGCATTAGCAGTCAGCATCGGATTCATTAGCATCAGCTAGCTAACGGTAAC";
+  const n = plasmid.length;
+
+  it("keeps every base of the read, hanging the lap off the end of the row", () => {
+    const read = plasmid + plasmid.slice(0, 40);
+    const res = A.alignCircular(plasmid, read);
+    assert.strictEqual(res.overhang, 40);
+    // nothing of the read is lost
+    assert.strictEqual(res.readAligned.replace(/-/g, "").length, read.length);
+    // and the plasmid has no base under those last columns
+    assert.strictEqual(res.refAligned.slice(-40), "-".repeat(40));
+    assert.strictEqual(res.readAligned.slice(-40), plasmid.slice(0, 40));
+  });
+
+  it("leaves a read that fits exactly alone", () => {
+    const res = A.alignCircular(plasmid, plasmid);
+    assert.strictEqual(res.overhang, null);
+    assert.strictEqual(res.refAligned, plasmid);
+  });
+
+  it("leaves a short read alone", () => {
+    const res = A.alignCircular(plasmid, plasmid.slice(40, 120));
+    assert.strictEqual(res.overhang, null);
+  });
+
+  it("still shows an insertion inside the read as a gap in the plasmid", () => {
+    const read = plasmid.slice(0, 100) + "GGG" + plasmid.slice(100) + plasmid.slice(0, 20);
+    const res = A.alignCircular(plasmid, read);
+    assert.strictEqual(res.overhang, 20);
+    assert.strictEqual(res.readAligned.replace(/-/g, "").length, read.length);
+    // the three inserted bases open a gap of their own, away from the overhang
+    assert.strictEqual(res.refAligned.length, n + 3 + 20);
+  });
+
+  it("does not claim a read ran off the end when it stops short", () => {
+    const res = A.alignCircular(plasmid, plasmid.slice(0, n - 5));
+    assert.strictEqual(res.overhang, null);
+    assert.strictEqual(res.refAligned.length, n);
+  });
+});

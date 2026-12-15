@@ -238,15 +238,32 @@
     let refPos = 0;
     let first = null;
     let last = null;
+    // A read longer than the plasmid comes round to bases it has already read,
+    // and a row one plasmid long has no second column for them. Rather than
+    // drop them -- which hides an indel and leaves the chromatogram out of
+    // step with the bases drawn under it -- everything from the lap onwards
+    // hangs off the end of the row, in columns the plasmid has no base for. So
+    // the whole read is always on screen, and what it has over and above one
+    // turn of the plasmid is there to be read.
+    let tail = "";
     for (let col = 0; col < best.refAligned.length; col++) {
       const r = best.refAligned[col];
       const q = best.readAligned[col];
+      if (tail) {
+        if (q !== "-") tail += q;
+        continue;
+      }
       if (r === "-") {
         if (q !== "-") ins[refPos % n] += q;
         continue;
       }
       if (q !== "-") {
-        cols[refPos % n] = q;
+        const at = refPos % n;
+        if (cols[at] !== "-") {
+          tail = q;
+          continue;
+        }
+        cols[at] = q;
         if (first === null) first = refPos;
         last = refPos;
       }
@@ -260,6 +277,8 @@
       refAligned += "-".repeat(ins[k].length) + ref[k];
       readAligned += ins[k] + cols[k];
     }
+    refAligned += "-".repeat(tail.length);
+    readAligned += tail;
     return {
       ...best,
       refAligned,
@@ -267,6 +286,7 @@
       wrapped: first < n && last >= n,
       refStart: first % n,
       refEnd: last % n,
+      overhang: tail.length || null,
     };
   }
 
@@ -401,6 +421,12 @@
         if (res.noSeed) {
           window.toastr &&
             window.toastr.warning(`${seqObj.name}: no match found on the reference`);
+        }
+        if (res.overhang) {
+          window.toastr &&
+            window.toastr.warning(
+              `${seqObj.name}: the read goes more than once round the plasmid; its last ${res.overhang} bases hang off the end of the alignment.`
+            );
         }
         prepareSequenceForDisplay(seqObj, res.reversed);
         results.push(res);

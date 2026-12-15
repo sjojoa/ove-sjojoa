@@ -120,6 +120,68 @@ const patches = [
     to: "(window.oveCdsTranslations ? window.oveCdsTranslations(cdsFeatures, sequence, isCircular) : Object(lodash[\"reduce\"])(cdsFeatures, function (acc, cdsFeature) {\n    acc[cdsFeature.id] = translationsSelector_extends({}, cdsFeature, {\n      translationType: \"CDS Feature\"\n    });\n    return acc;\n  }, {}))",
   },
   {
+    // updateEditor hard-codes disregardUndo, so anything written through the
+    // public editor API lands outside the undo stack. The meta argument the
+    // underlying function already takes is simply never passed on; with it,
+    // a caller can ask for its change to be undoable (#48).
+    name: "editor.updateEditor can ask for its change to be undoable",
+    from: "  editor.updateEditor = function (values) {\n    updateEditor(createVectorEditor_store, editorName, values);\n  };",
+    to: "  editor.updateEditor = function (values, extraMeta) {\n    updateEditor(createVectorEditor_store, editorName, values, extraMeta);\n  };",
+  },
+  {
+    // How much of each read actually matched. The space under a read's name was
+    // empty, and "is this clone right" is the first thing anyone asks of an
+    // alignment, so the count goes there rather than in a separate report.
+    name: "each read's name says how many of its bases match the template",
+    from: "}, \"TRIMMED\"), sequenceData.sequence.length, \" bps\")), /*#__PURE__*/react_default.a.createElement(HorizontalPanelDragHandle, {",
+    to: "}, \"TRIMMED\"), sequenceData.sequence.length, \" bps\", window.oveReadTracks ? window.oveReadTracks.matchSummary(react_default.a, i, alignmentTracks) : null)), /*#__PURE__*/react_default.a.createElement(HorizontalPanelDragHandle, {",
+  },
+  {
+    // The alignment dialog took sequences from disk or from pasted text only.
+    // src/alignment/openTabs.js adds the sequences already open in a tab, which
+    // is the only way to reach one the Cloning tools built and nobody saved.
+    name: "the alignment dialog offers the sequences already open in a tab",
+    from: "      }), /*#__PURE__*/react_default.a.createElement(\"h6\", {\n        style: {\n          marginTop: 15\n        }\n      }, \"Sequences To Align: \")",
+    to: "      }), window.oveAlignOpenTabs && window.oveAlignOpenTabs.picker(react_default.a, function (seq) {\n        fields.push(seq);\n      }, sequencesToAlign), /*#__PURE__*/react_default.a.createElement(\"h6\", {\n        style: {\n          marginTop: 15\n        }\n      }, \"Sequences To Align: \")",
+  },
+  {
+    // ...and a row that came from a tab says so, since it has no file behind it
+    name: "a sequence added from a tab is marked as one",
+    from: "        }, \" \", \"(\", addedSeq.sequence.length, \" bps)\")), index === templateSeqIndex",
+    to: "        }, \" \", \"(\", addedSeq.sequence.length, \" bps)\")), addedSeq.fromOpenTab && /*#__PURE__*/react_default.a.createElement(\"div\", {\n          className: classnames_default()(common_classes.TAG, common_classes.ROUND)\n        }, \"open tab\"), index === templateSeqIndex",
+  },
+  {
+    // The find bar only highlighted the match you were on. Handing it to
+    // src/features/findShortcuts.js makes it the editor's selection too, so
+    // everything that already works on a selection works on a search hit.
+    name: "the match the find bar is on becomes the selection",
+    from: "  return {\n    matchesTotal: matchesTotal,\n    searchLayers: searchLayers,\n    matchedSearchLayer: matchedSearchLayer\n  };\n});",
+    to: "  window.oveFindSelection && window.oveFindSelection.onMatch(matchedSearchLayer, findTool);\n  return {\n    matchesTotal: matchesTotal,\n    searchLayers: searchLayers,\n    matchedSearchLayer: matchedSearchLayer\n  };\n});",
+  },
+  {
+    // The alignment view's cmd+C listener is added in the constructor and the
+    // flag its removal tests is the return of addEventListener, i.e. undefined,
+    // so it was never taken off the document again.
+    name: "the alignment's cmd+C listener goes away with the alignment",
+    from: "_this.onShortcutCopy = document.addEventListener(\"keydown\", _this.handleAlignmentCopy);",
+    to: "document.addEventListener(\"keydown\", _this.handleAlignmentCopy);\n    // addEventListener returns undefined, so the flag componentWillUnmount\n    // tests before removing the listener was never set and the listener\n    // outlived every alignment view that had ever been opened\n    _this.onShortcutCopy = true;",
+  },
+  {
+    // ...and while it is there it only answers for the alignment when there is
+    // actually a selection in the alignment. Otherwise cmd+C anywhere in the
+    // editor returned every alignment track as FASTA instead of the selection.
+    name: "the alignment only takes cmd+C when something in it is selected",
+    from: "      if (event.key === \"c\" && !event.shiftKey && (event.metaKey === true || event.ctrlKey === true)) {",
+    to: "      var oveAlignSel = ((((_this.props.store.getState().VectorEditor || {}).__allEditorsOptions || {}).alignments || {})[_this.props.id] || {}).selectionLayer || {};\n      if (event.key === \"c\" && !event.shiftKey && (event.metaKey === true || event.ctrlKey === true) && oveAlignSel.start >= 0 && oveAlignSel.end >= 0) {",
+  },
+  {
+    // An ORF translation that spans exactly the bases of a CDS translation we
+    // already draw is the same protein twice, one row above the other.
+    name: "an ORF translation that repeats a CDS translation is not drawn twice",
+    from: "showOrfTranslations && showOrfs ? Object(lodash[\"reduce\"])(orfs, function (acc, orf) {\n    acc[orf.id] = translationsSelector_extends({}, orf, {\n      translationType: \"ORF\"\n    });\n    return acc;\n  }, {}) : {}",
+    to: "showOrfTranslations && showOrfs ? Object(lodash[\"reduce\"])(orfs, function (acc, orf) {\n    if (showCdsFeatureTranslations && showFeatures && window.oveOrfDuplicatesCds && window.oveOrfDuplicatesCds(orf, cdsFeatures, sequence, isCircular)) return acc;\n    acc[orf.id] = translationsSelector_extends({}, orf, {\n      translationType: \"ORF\"\n    });\n    return acc;\n  }, {}) : {}",
+  },
+  {
     // ...and the residues that came from the read-through are drawn in a muted
     // colour, since they are inferred rather than annotated.
     name: "read-through residues are visually muted",

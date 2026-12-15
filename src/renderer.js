@@ -10,7 +10,9 @@ const MENU_FILTER = (menu) =>
   window.oveFileMenu.menuFilter(
     window.oveMenuLabels.menuFilter(
       window.oveTaggedExport.menuFilter(
-        window.oveImport.menuFilter(window.oveCloning.menuFilter(menu))
+        window.oveImport.menuFilter(
+          window.oveCloning.menuFilter(window.ovePartsLibrary.menuFilter(menu))
+        )
       )
     )
   );
@@ -361,6 +363,13 @@ window.oveMakeEditor = function oveMakeEditor(container, doc, restoring) {
 
 window.oveSetWindowTitle = setWindowTitle;
 
-// A window opened on a file gets it as a queued "ove_addTab"; one opened with
-// nothing starts on an empty scratch tab.
-window.oveTabs.init(window.oveHasPendingTab ? null : { seqJson: { circular: true } });
+// The assembly designer gets a window of its own, with no tab strip and no
+// editor: it runs the designer over the sequences the editor window sent.
+if (window.oveIsAssemblyWindow) {
+  document.title = "Gibson / HiFi Assembly";
+  window.oveAssemblyDesigner.boot();
+} else {
+  // A window opened on a file gets it as a queued "ove_addTab"; one opened
+  // with nothing starts on an empty scratch tab.
+  window.oveTabs.init(window.oveHasPendingTab ? null : { seqJson: { circular: true } });
+}
