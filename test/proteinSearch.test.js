@@ -63,11 +63,43 @@ describe("an amino-acid search is kept to the frames on screen", () => {
     );
   });
 
-  it("keeps a hit that wraps the origin rather than guessing its frame", () => {
-    const wrapped = { start: 70, end: 4 };
-    assert.deepStrictEqual(
-      P.inScope([wrapped], { sequence: seq, features: cds }),
-      [wrapped]
-    );
+  describe("a gene that crosses the origin", () => {
+    // 78 nt, and the CDS runs 70..9 through the origin: ATG + 4 codons + TAA
+    const circSeq = "AAAAAAATAA" + "N".repeat(60) + "ATGAAAAA";
+    const wrapCds = [{ type: "CDS", start: 70, end: 9, forward: true }];
+    const opts = { sequence: circSeq, circular: true, features: wrapCds };
+
+    it("keeps a hit that wraps the origin in frame with the wrapping CDS", () => {
+      const hit = { start: 73, end: 0 };
+      assert.deepStrictEqual(P.inScope([hit], opts), [hit]);
+    });
+
+    it("keeps a hit past the origin that is in frame with the CDS", () => {
+      const hit = { start: 1, end: 6 };
+      assert.deepStrictEqual(P.inScope([hit], opts), [hit]);
+    });
+
+    it("drops a hit past the origin that is out of frame with the CDS", () => {
+      assert.deepStrictEqual(P.inScope([{ start: 2, end: 7 }], opts), []);
+    });
+
+    it("no longer waves a wrapping hit through unchecked", () => {
+      assert.deepStrictEqual(P.inScope([{ start: 71, end: 2 }], opts), []);
+    });
+
+    it("leaves a wrapping CDS alone when the sequence is not circular", () => {
+      assert.deepStrictEqual(
+        P.inScope([{ start: 73, end: 0 }], { ...opts, circular: false }),
+        []
+      );
+    });
+
+    it("still keeps a hit whose own frame row is displayed", () => {
+      const hit = { start: 12, end: 17 };
+      assert.deepStrictEqual(
+        P.inScope([hit], { ...opts, frames: [1] }),
+        [hit]
+      );
+    });
   });
 });

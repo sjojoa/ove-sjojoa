@@ -204,4 +204,74 @@ describe("a selection inside an ORF that is on screen", function () {
       null
     );
   });
+  describe("a gene that crosses the origin (#53)", () => {
+    // 78 nt, and the gene runs 70..9 through the origin: ATG + 4 codons + TAA
+    const wrapOrf = "ATG" + "AAA".repeat(4) + "TAA";
+    const circSeq = wrapOrf.slice(8) + "N".repeat(60) + wrapOrf.slice(0, 8);
+    const cds = [{ type: "CDS", start: 70, end: 9, forward: true }];
+    const base = { sequence: circSeq, circular: true, features: cds };
+
+    it("reads a selection that wraps the origin as being in frame with it", () => {
+      assert.strictEqual(
+        O.inFrameWithCds({ ...base, start: 73, end: 0 }),
+        true
+      );
+    });
+
+    it("reads a selection past the origin as being in frame with it", () => {
+      assert.strictEqual(O.inFrameWithCds({ ...base, start: 1, end: 6 }), true);
+      assert.strictEqual(
+        O.inFrameWithCds({ ...base, start: 2, end: 7 }),
+        false,
+        "one base over is a different frame"
+      );
+    });
+
+    it("skips the wrapping CDS when the sequence is not circular", () => {
+      assert.strictEqual(
+        O.inFrameWithCds({ ...base, circular: false, start: 1, end: 6 }),
+        false
+      );
+    });
+
+    it("handles a wrapping CDS on the bottom strand", () => {
+      const rcSeq = rc(wrapOrf);
+      const seq = rcSeq.slice(8) + "N".repeat(60) + rcSeq.slice(0, 8);
+      const rev = {
+        sequence: seq,
+        circular: true,
+        forward: false,
+        features: [{ type: "CDS", start: 70, end: 9, forward: false }],
+      };
+      assert.strictEqual(O.inFrameWithCds({ ...rev, start: 4, end: 9 }), true);
+      assert.strictEqual(O.inFrameWithCds({ ...rev, start: 3, end: 8 }), false);
+    });
+
+    it("follows a displayed ORF through the origin", () => {
+      const shown = { sequence: circSeq, circular: true, orfsShown: true };
+      assert.strictEqual(O.inDisplayedOrf({ ...shown, start: 73, end: 0 }), true);
+      assert.strictEqual(
+        O.inDisplayedOrf({ ...shown, circular: false, start: 73, end: 0 }),
+        false,
+        "a linear sequence has no origin to read through"
+      );
+    });
+
+    it("does not call a wrapping selection coding on a frame row alone", () => {
+      assert.strictEqual(
+        O.typeFor({ sequence: circSeq, circular: true, start: 73, end: 0, frames: [1, 2, 3] }),
+        null
+      );
+    });
+
+    it("opens a wrapping selection inside the gene as a CDS", () => {
+      assert.strictEqual(O.typeFor({ ...base, start: 73, end: 0 }), "CDS");
+    });
+
+    it("unwraps a range against the sequence length", () => {
+      assert.deepStrictEqual(O.unwrap(70, 9, 78, true), { start: 70, end: 87 });
+      assert.deepStrictEqual(O.unwrap(10, 20, 78, true), { start: 10, end: 20 });
+      assert.strictEqual(O.unwrap(70, 9, 78, false), null);
+    });
+  });
 });

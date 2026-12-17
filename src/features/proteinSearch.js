@@ -33,8 +33,6 @@
       .filter((f) => f === f); // drop keys that are not numbers
   }
 
-  // shortcut: a match that wraps the origin is kept without checking its
-  // frame; unwinding one is work for the day someone searches across it.
   function wraps(match) {
     return match.start > match.end;
   }
@@ -42,10 +40,12 @@
   function isShown(match, opts) {
     const sequence = opts.sequence || "";
     const forward = !match.bottomStrand;
-    if (wraps(match)) return true;
 
     const frames = opts.frames || [];
-    if (frames.length) {
+    // The +1/+2/+3 rows are drawn on the linear sequence and stop at the
+    // origin, so they cannot vouch for a hit that runs through it. The CDS and
+    // ORF checks below follow a plasmid round and judge those.
+    if (frames.length && !wraps(match)) {
       const frame = orf().frameOf({
         start: match.start,
         end: match.end,
@@ -60,6 +60,7 @@
       start: match.start,
       end: match.end,
       forward: forward,
+      circular: !!opts.circular,
     };
     if (orf().inFrameWithCds(Object.assign({ features: opts.features }, range))) {
       return true;
