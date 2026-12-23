@@ -25,6 +25,16 @@
   const revcomp = (s) =>
     s.split("").reverse().map((c) => COMP[c] || c).join("");
 
+  // A range on a circular sequence can start before the origin and end after
+  // it. Unwrap it into plain ascending coordinates, where the end may sit past
+  // the sequence length: the repeated sequence below is what those index into.
+  function unwrap(start, end, n, circular) {
+    if (!(start >= 0) || !(end >= 0)) return null;
+    if (end >= start) return { start: start, end: end };
+    if (!circular || !(n > 0)) return null;
+    return { start: start, end: end + n };
+  }
+
   // The bases a selection covers, reading the way the feature will.
   function basesOf({ sequence, start, end, forward = true, circular = false }) {
     const seq = String(sequence || "").toUpperCase();
@@ -72,20 +82,37 @@
   // feature, on its strand and codon-aligned to its reading frame, is amino
   // acids off that row.
   //
-  // shortcut: a CDS that crosses the origin, or a joined feature, is skipped
-  // rather than unwound; revisit if those turn up in practice.
-  function inFrameWithCds({ start, end, forward = true, features }) {
-    const length = end - start + 1;
+  function inFrameWithCds({
+    start,
+    end,
+    forward = true,
+    features,
+    sequence,
+    sequenceLength,
+    circular = false,
+  }) {
+    const n = sequenceLength > 0 ? sequenceLength : String(sequence || "").length;
+    const sel = unwrap(start, end, n, circular);
+    if (!sel) return false;
+    const length = sel.end - sel.start + 1;
     if (!(length >= 6) || length % 3) return false;
     const list = Array.isArray(features) ? features : Object.values(features || {});
+    const offsets = circular && n > 0 ? [0, n] : [0];
     return list.some((f) => {
       if (!f || String(f.type || "").toLowerCase() !== "cds") return false;
-      if (!(f.start >= 0) || !(f.end >= f.start)) return false;
       if ((f.forward !== false) !== (forward !== false)) return false;
-      if (start < f.start || end > f.end) return false;
-      return forward === false
-        ? (f.end - end) % 3 === 0
-        : (start - f.start) % 3 === 0;
+      const span = unwrap(f.start, f.end, n, circular);
+      if (!span) return false;
+      // a selection sitting before the origin is inside a feature that wrapped
+      // past it only once shifted a whole turn along
+      return offsets.some((off) => {
+        const from = sel.start + off;
+        const to = sel.end + off;
+        if (from < span.start || to > span.end) return false;
+        return forward === false
+          ? (span.end - to) % 3 === 0
+          : (from - span.start) % 3 === 0;
+      });
     });
   }
 
@@ -95,41 +122,57 @@
   // walk back in frame to the start codon the ORF row is drawn from, then
   // forward to its stop, and see whether the selection fits inside.
   //
-  // shortcut: an ORF across the origin of a plasmid is not followed; revisit
-  // if annotating one turns out to matter.
   function inDisplayedOrf({
     sequence,
     start,
     end,
     forward = true,
+    circular = false,
     orfsShown,
     minimumOrfSize = 0,
   }) {
     if (!orfsShown) return false;
-    let seq = String(sequence || "").toUpperCase();
+    const seq = String(sequence || "").toUpperCase();
     const n = seq.length;
-    if (!n || !(start >= 0) || !(end >= start)) return false;
-    let from = start;
-    let to = end;
+    const sel = unwrap(start, end, n, circular);
+    if (!n || !sel) return false;
+    const length = sel.end - sel.start + 1;
+    if (length < 6 || length % 3) return false;
+
+    // On a plasmid the ORF can run through the origin in either direction, so
+    // walk three copies of the sequence with the selection in the middle one.
+    // revcomp of a repeat is the repeat of the revcomp, so this holds on the
+    // bottom strand too.
+    const work = circular ? seq + seq + seq : seq;
+    const total = work.length;
+    const shift = circular ? n : 0;
+    let s = work;
+    let from = sel.start + shift;
+    let to = sel.end + shift;
     if (forward === false) {
-      seq = revcomp(seq);
-      from = n - 1 - end;
-      to = n - 1 - start;
+      s = revcomp(work);
+      const flipped = total - 1 - to;
+      to = total - 1 - from;
+      from = flipped;
     }
-    if (to - from + 1 < 6 || (to - from + 1) % 3) return false;
+    if (from < 0 || to >= total) return false;
 
     // The ORF row starts at the first start codon after the previous stop,
-    // which is the furthest one back we can reach without crossing a stop.
+    // which is the furthest one back we can reach without crossing a stop --
+    // and never further than one turn of the plasmid.
+    const floor = circular ? Math.max(0, from - n) : 0;
     let orfStart = -1;
-    for (let i = from; i >= 0; i -= 3) {
-      const codon = seq.slice(i, i + 3);
+    for (let i = from; i >= floor; i -= 3) {
+      const codon = s.slice(i, i + 3);
       if (i !== from && STOPS.includes(codon)) break;
       if (STARTS.includes(codon)) orfStart = i;
     }
     if (orfStart < 0) return false;
 
-    for (let i = orfStart; i + 3 <= n; i += 3) {
-      if (!STOPS.includes(seq.slice(i, i + 3))) continue;
+    // an ORF that never stops within one turn is not an ORF
+    const ceiling = circular ? Math.min(total, orfStart + n) : total;
+    for (let i = orfStart; i + 3 <= ceiling; i += 3) {
+      if (!STOPS.includes(s.slice(i, i + 3))) continue;
       const orfEnd = i + 2;
       if (orfEnd < to) return false; // the ORF stops before the selection does
       return orfEnd - orfStart + 1 >= minimumOrfSize; // shorter than OVE draws
@@ -153,6 +196,9 @@
     if (inDisplayedOrf(range)) return "CDS";
     const frames = range.frames || [];
     if (!frames.length) return null;
+    // the +1/+2/+3 rows are drawn on the linear sequence, so they say nothing
+    // about a selection that runs through the origin
+    if (range.end < range.start) return null;
     const frame = frameOf({
       start: range.start,
       end: range.end,
@@ -163,5 +209,5 @@
     return readsAsProtein(bases) ? "CDS" : null;
   }
 
-  return { typeFor, inFrameWithCds, inDisplayedOrf, looksLikeOrf, readsAsProtein, frameOf, basesOf, STARTS, STOPS };
+  return { typeFor, inFrameWithCds, inDisplayedOrf, looksLikeOrf, readsAsProtein, frameOf, basesOf, unwrap, STARTS, STOPS };
 });

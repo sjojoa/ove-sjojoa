@@ -249,7 +249,7 @@ const patches = [
   {
     name: "out-of-frame amino-acid hits are dropped",
     from: "  return matches.map(function (match) {\n    return searchLayersSelector_extends({}, match, {\n      forward: !match.bottomStrand,",
-    to: "  if (dnaOrAA !== \"DNA\" && window.oveProteinSearch) {\n    matches = window.oveProteinSearch.inScope(matches, {\n      sequence: sequence,\n      frames: window.oveProteinSearch.framesShown(oveFrameTranslations),\n      features: oveFeatures,\n      orfsShown: !!((oveAnnotationVisibility || {}).orfs || (oveAnnotationVisibility || {}).orfTranslations),\n      minimumOrfSize: oveMinimumOrfSize\n    });\n  }\n  return matches.map(function (match) {\n    return searchLayersSelector_extends({}, match, {\n      forward: !match.bottomStrand,",
+    to: "  if (dnaOrAA !== \"DNA\" && window.oveProteinSearch) {\n    matches = window.oveProteinSearch.inScope(matches, {\n      sequence: sequence,\n      circular: isCircular,\n      frames: window.oveProteinSearch.framesShown(oveFrameTranslations),\n      features: oveFeatures,\n      orfsShown: !!((oveAnnotationVisibility || {}).orfs || (oveAnnotationVisibility || {}).orfTranslations),\n      minimumOrfSize: oveMinimumOrfSize\n    });\n  }\n  return matches.map(function (match) {\n    return searchLayersSelector_extends({}, match, {\n      forward: !match.bottomStrand,",
   },
   {
     // Simulate PCR could only use primers that were already annotations.
@@ -554,32 +554,27 @@ const ab1Patches = [
   },
 ];
 
+// Patches are applied to a pristine copy kept beside the file, never to the
+// file itself: editing a patch's replacement text after it had already been
+// applied used to insert it a second time, because the old text still matched.
 function applyPatches(file, list, label) {
   if (!fs.existsSync(file)) {
     console.warn(`[patch-ove] ${file} not found, skipping ${label}`);
     return;
   }
-  let text = fs.readFileSync(file, "utf8");
+  const pristine = `${file}.orig`;
+  if (!fs.existsSync(pristine)) fs.copyFileSync(file, pristine);
+  let text = fs.readFileSync(pristine, "utf8");
   for (const { name, from, to } of list) {
-    if (text.includes(to)) console.log(`[patch-ove] already applied: ${name}`);
-    else if (text.includes(from)) {
+    if (text.includes(from)) {
       text = text.split(from).join(to);
       console.log(`[patch-ove] applied: ${name}`);
-    } else console.warn(`[patch-ove] target not found, skipped: ${name}`);
+    } else {
+      console.warn(`[patch-ove] target not found, skipped: ${name}`);
+    }
   }
   fs.writeFileSync(file, text);
 }
-applyPatches(ab1Path, ab1Patches, "bio-parsers");
 
-let source = fs.readFileSync(bundlePath, "utf8");
-for (const { name, from, to } of patches) {
-  if (source.includes(to)) {
-    console.log(`[patch-ove] already applied: ${name}`);
-  } else if (source.includes(from)) {
-    source = source.split(from).join(to);
-    console.log(`[patch-ove] applied: ${name}`);
-  } else {
-    console.warn(`[patch-ove] target not found, skipped: ${name}`);
-  }
-}
-fs.writeFileSync(bundlePath, source);
+applyPatches(ab1Path, ab1Patches, "bio-parsers");
+applyPatches(bundlePath, patches, "open-vector-editor");
