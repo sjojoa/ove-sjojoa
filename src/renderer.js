@@ -140,9 +140,15 @@ window.oveSaveDoc = saveDoc;
 window.oveMakeEditor = function oveMakeEditor(container, doc, restoring) {
   const editor = window.createVectorEditor(container, {
     editorName: doc.editorName,
-  autoAnnotateFeatures: window._ove_addons.autoAnnotateFeatures,
-  autoAnnotateParts: window._ove_addons.autoAnnotateParts,
-  autoAnnotatePrimers: window._ove_addons.autoAnnotatePrimers,
+  // spike: @teselagen/ove has auto-annotate in-tree, so the ove-auto-annotate
+  // addon package (and the window._ove_addons it set) is gone
+  ...(window._ove_addons
+    ? {
+        autoAnnotateFeatures: window._ove_addons.autoAnnotateFeatures,
+        autoAnnotateParts: window._ove_addons.autoAnnotateParts,
+        autoAnnotatePrimers: window._ove_addons.autoAnnotatePrimers,
+      }
+    : {}),
   // runs alignments locally (src/alignment/localAligner.js) instead of the old TeselaGen server
   handleAlignment: window.oveLocalAligner.handleAlignment,
   // adds the "Cloning" menu (src/cloning/cloningTools.js)

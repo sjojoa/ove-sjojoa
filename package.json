@@ -96,6 +96,7 @@
     "ve-sequence-utils": "^5.2.8"
   },
   "devDependencies": {
+    "@teselagen/ove": "0.8.42",
     "electron": "22.0.0",
     "electron-builder": "^23.6.0",
     "electron-notarize": "^1.2.1",
