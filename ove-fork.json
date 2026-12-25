@@ -1,0 +1,6 @@
+{
+  "comment": "The open-vector-editor fork this app is built against. scripts/build-ove.sh clones or updates this checkout, builds packages/ove and copies the result into vendor/ove. Bump 'ref' to take new fork work.",
+  "repo": "git@github.com:sjojoa/tg-oss.git",
+  "branch": "sjojoa/cutsites-and-annotation-dialogs",
+  "ref": "e36e623b7a23dee5d52a3176a48d0fd5ceb86b9b"
+}
