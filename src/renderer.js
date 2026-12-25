@@ -140,9 +140,6 @@ window.oveSaveDoc = saveDoc;
 window.oveMakeEditor = function oveMakeEditor(container, doc, restoring) {
   const editor = window.createVectorEditor(container, {
     editorName: doc.editorName,
-  autoAnnotateFeatures: window._ove_addons.autoAnnotateFeatures,
-  autoAnnotateParts: window._ove_addons.autoAnnotateParts,
-  autoAnnotatePrimers: window._ove_addons.autoAnnotatePrimers,
   // runs alignments locally (src/alignment/localAligner.js) instead of the old TeselaGen server
   handleAlignment: window.oveLocalAligner.handleAlignment,
   // adds the "Cloning" menu (src/cloning/cloningTools.js)

@@ -477,5 +477,10 @@
     buildBaseTraces,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
-  if (typeof window !== "undefined") window.oveLocalAligner = api;
+  if (typeof window !== "undefined") {
+    window.oveLocalAligner = api;
+    // the alignment tool's own hook: upstream posts to a TeselaGen server that
+    // no longer exists, so without this an alignment spins on "loading"
+    window.oveHandleAlignment = handleAlignment;
+  }
 })();
