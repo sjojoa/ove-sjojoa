@@ -142,16 +142,22 @@
       span("   ", ""),
       columns.map((c) => span(c.state === "match" ? "|" : " ", ""))
     );
+    // the stretch the primer actually sits on, shaded so the binding site is
+    // visible as a block rather than having to be read off the bars
     const templateLine = h(
       "div",
       { className: "ove-ph-line" },
       span("3′ ", "ove-ph-end"),
-      columns.map((c) =>
-        span(
-          c.partner || " ",
-          c.state === "mismatch" ? "ove-ph-bad" : c.state === "match" ? "ove-ph-template" : "ove-ph-context"
-        )
-      ),
+      columns.map((c) => {
+        const onSite = c.i >= 0 && c.i < len && c.state !== "tail";
+        const cls =
+          c.state === "mismatch"
+            ? "ove-ph-bad"
+            : c.state === "match"
+            ? "ove-ph-template"
+            : "ove-ph-context";
+        return span(c.partner || " ", onSite ? `${cls} ove-ph-paired` : cls);
+      }),
       span(" 5′", "ove-ph-end")
     );
 
@@ -535,24 +541,73 @@
       button(b.text, () => b.onClick(result.sites[activeIndex] || null, String(input.value || "").replace(/[^A-Za-z]/g, "")), b)
     );
 
+    const rcButton = button("Reverse complement", flip, {
+      icon: "swap-horizontal",
+      title: "Replace the sequence with its reverse complement",
+    });
+    const toolbar = h("div", { className: "ove-cl-row ove-ph-toolbar" }, rcButton, paramsToggle, extraButtons);
+
+    // Inside the Add/Edit Primer dialog the binding report is a panel of its
+    // own, headed so it reads as an answer to a question, and the knobs that
+    // produced it fold away under the same "Optional settings" heading the
+    // dialog uses for everything else. Elsewhere — the cloning tools — the
+    // view is already inside a titled panel, so it stays flat.
+    const card = opts.card
+      ? h(
+          "div",
+          { className: "ove-ph-card" },
+          h("div", { className: "ove-ph-cardhead" }, "Where this primer binds"),
+          message,
+          sitesHost,
+          h("div", { className: "ove-ph-subhead" }, "Sequence context"),
+          alignHost,
+          stats
+        )
+      : null;
+
+    const advanced = opts.card
+      ? (() => {
+          const body = h("div", { className: "ove-ph-advbody" }, toolbar, paramsPanel);
+          body.style.display = "none";
+          const caret = h("span", { className: "bp3-icon bp3-icon-caret-right ove-ph-caret" });
+          const row = h(
+            "div",
+            { className: "ove-optional-setting ove-ph-advrow" },
+            h(
+              "div",
+              {
+                className: "tg-toggle-advanced-options",
+                onclick: () => {
+                  const open = body.style.display === "none";
+                  body.style.display = open ? "" : "none";
+                  caret.className = `bp3-icon bp3-icon-caret-${open ? "down" : "right"} ove-ph-caret`;
+                },
+              },
+              caret,
+              h("strong", {}, "Advanced"),
+              h("span", { className: "tg-advanced-options-summary" }, "Reverse complement, parameters")
+            ),
+            body
+          );
+          return row;
+        })()
+      : null;
+
     const el = h(
       "div",
-      { className: `ove-ph${opts.compact ? " ove-ph-compact" : ""}` },
+      { className: `ove-ph${opts.compact ? " ove-ph-compact" : ""}${opts.card ? " ove-ph-indialog" : ""}` },
       opts.showInput === false ? null : input,
+      card,
+      opts.card ? h("div", { className: "ove-optional-settings-label" }, "Optional settings") : null,
+      advanced,
       // the verdict comes before the numbers: a panel headed "where this
       // primer binds" has to lead with "it doesn't" when it doesn't
-      message,
-      h(
-        "div",
-        { className: "ove-cl-row ove-ph-toolbar" },
-        button("Reverse complement", flip, { icon: "swap-horizontal", title: "Replace the sequence with its reverse complement" }),
-        paramsToggle,
-        extraButtons,
-        stats
-      ),
-      paramsPanel,
-      alignHost,
-      sitesHost
+      opts.card ? null : message,
+      opts.card ? null : toolbar,
+      opts.card ? null : stats,
+      opts.card ? null : paramsPanel,
+      opts.card ? null : alignHost,
+      opts.card ? null : sitesHost
     );
 
     min5.disabled = !params.show5PrimeOnly;

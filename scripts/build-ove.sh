@@ -23,6 +23,12 @@ if ! git cat-file -e "$ref^{commit}" 2>/dev/null; then
   git fetch --all --tags
 fi
 current=$(git rev-parse HEAD)
+# The fork checkout doubles as the place fork work is done, so whatever branch
+# it was on is put back at the end: a detached HEAD left behind is how commits
+# end up orphaned.
+was_on=$(git symbolic-ref --quiet --short HEAD || true)
+restore_branch() { [ -n "${was_on:-}" ] && git -C "$checkout" checkout --quiet "$was_on"; }
+trap restore_branch EXIT
 if [ "$current" != "$ref" ]; then
   if ! git diff --quiet || ! git diff --cached --quiet; then
     echo "[build-ove] $checkout has uncommitted changes and is not at the pinned ref." >&2

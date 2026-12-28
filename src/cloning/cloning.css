@@ -370,7 +370,7 @@ details.ove-cl-details summary {
 .bp3-dialog:has(.ove-ph-dialog-host) .bp3-dialog-body > .tg-test-start,
 .bp3-dialog:has(.ove-ph-dialog-host) .bp3-dialog-body > .tg-test-end,
 .bp3-dialog:has(.ove-ph-dialog-host) .bp3-dialog-body > .bp3-text-muted.bp3-text-small,
-.bp3-dialog:has(.ove-ph-dialog-host) .bp3-dialog-body > .ove-color-field + div {
+.bp3-dialog:has(.ove-ph-dialog-host) .bp3-dialog-body > .ove-drag-hint {
   display: none;
 }
 
@@ -431,4 +431,107 @@ details.ove-cl-details summary {
 }
 .bp3-dark .ove-ph-raised .ove-ph-bad {
   color: #ff7373;
+}
+
+/* --- Add/Edit Primer: the binding report as a panel (#62) ---------------- */
+/* The dialog asks a question — where does this oligo bind — so the answer
+   gets a frame and a heading rather than sitting loose among the fields. */
+.ove-ph-card {
+  border: 1px solid #d8e1e8;
+  border-radius: 6px;
+  padding: 10px 12px;
+  background: rgba(191, 204, 214, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.bp3-dark .ove-ph-card {
+  border-color: #404854;
+  background: rgba(16, 22, 26, 0.2);
+}
+.ove-ph-cardhead {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+.ove-ph-subhead {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.55;
+  border-top: 1px solid rgba(138, 155, 168, 0.25);
+  padding-top: 6px;
+  margin-top: 2px;
+}
+/* in the card the chips are a row of their own under the alignment, not a
+   right-aligned tail on the toolbar */
+.ove-ph-card .ove-ph-stats {
+  margin-left: 0;
+  gap: 6px;
+}
+.ove-ph-card .ove-ph-chip {
+  background: none;
+  border: 1px solid #d8e1e8;
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+}
+.bp3-dark .ove-ph-card .ove-ph-chip {
+  border-color: #404854;
+}
+
+/* The two collapsibles at the foot of the dialog, as rows rather than bare
+   carets: a label, what is inside, and a chevron. */
+.ove-optional-settings-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  opacity: 0.55;
+  margin: 12px 0 4px;
+}
+.ove-optional-setting {
+  border: 1px solid #d8e1e8;
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin-top: 6px !important;
+}
+.bp3-dark .ove-optional-setting {
+  border-color: #404854;
+}
+.ove-optional-setting .tg-advanced-options-summary {
+  margin-left: auto;
+  font-size: 12px;
+  opacity: 0.6;
+}
+.ove-ph-advbody {
+  margin-top: 10px;
+}
+/* a subtitle under the dialog's own title, saying what the dialog is for */
+.ove-dialog-subtitle {
+  font-size: 12px;
+  opacity: 0.65;
+  margin: -4px 0 14px;
+}
+/* the stretch of template the primer actually pairs with */
+.ove-ph-paired {
+  background: rgba(45, 114, 210, 0.16);
+  border-radius: 2px;
+}
+.bp3-dark .ove-ph-paired {
+  background: rgba(72, 175, 240, 0.22);
+}
+/* our own Advanced row is plain DOM, so it needs the layout the editor's
+   React collapsible gets from its inline styles */
+.ove-ph-advrow .tg-toggle-advanced-options {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  user-select: none;
+}
+.ove-ph-caret {
+  margin-right: 5px;
+  opacity: 0.7;
 }

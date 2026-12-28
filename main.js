@@ -25,7 +25,7 @@ const os = require("os");
 const taggedText = require("./src/features/taggedText");
 const pastedBases = require("./src/features/pastedBases");
 const sequenceFileFilters = require("./src/main_utils/sequenceFileFilters");
-const { anyToJson, readTagged } = require("./src/main_utils/parseSequence");
+const { anyToJson, readTagged, toGenbank } = require("./src/main_utils/parseSequence");
 
 // Colours for the tagged-text exporter: a feature's colour is only worth
 // writing out when it is not simply the colour its type already gets.
@@ -548,7 +548,7 @@ async function rewriteHistory(filePath, change) {
   if (!parsed || !parsed[0] || !parsed[0].parsedSequence) return false;
   const sequenceData = parsed[0].parsedSequence;
   const next = change(history.read(sequenceData));
-  writeFileAtomic(filePath, bioParsers.jsonToGenbank(history.write(sequenceData, next)));
+  writeFileAtomic(filePath, toGenbank(history.write(sequenceData, next)));
   return true;
 }
 
@@ -653,7 +653,7 @@ ipcMain.handle(
           });
       }
     } else {
-      formattedSeqString = bioParsers.jsonToGenbank(withHistory(filePath, sequenceDataToSave));
+      formattedSeqString = toGenbank(withHistory(filePath, sequenceDataToSave));
     }
     writeFileAtomic(filePath, formattedSeqString);
     noteRecentFile(filePath);

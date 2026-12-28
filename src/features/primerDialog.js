@@ -107,6 +107,8 @@
       template,
       isCircular,
       compact: true,
+      // the dialog gets the panelled layout; the cloning tools stay flat
+      card: true,
       // the dialog already has a Bases field; a second box showing the same
       // sequence is one box too many, and the one that went stale
       showInput: false,
@@ -132,17 +134,10 @@
         }
       },
     });
-    // Always open: with the coordinate fields gone this is where the primer's
-    // position is shown, so it is not something to go looking for. It still
-    // collapses while the dialog is up, for anyone who wants the room.
-    el.appendChild(
-      U.h(
-        "details",
-        { className: "ove-pasted-details ove-ph-dialog", open: true },
-        U.h("summary", {}, "Where this primer binds"),
-        view.el
-      )
-    );
+    // The view carries its own heading now, so there is no collapsible
+    // wrapper around it: with the coordinate fields gone this is where the
+    // primer's position is shown, and it is not something to go looking for.
+    el.appendChild(view.el);
   }
 
   // A stable ref: React re-renders this dialog on every keystroke in any of
