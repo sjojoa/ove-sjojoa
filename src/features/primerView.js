@@ -417,41 +417,49 @@
       alignHost.appendChild(alignmentBlock(site, clean, template(), isCircular()));
 
       const count = result.sites.length;
-      // One site needs a sentence, not a table with a single row in it —
-      // which matters most inside the Add/Edit Primer dialog, where every
-      // row of chrome pushes the alignment below the fold.
-      if (count === 1) {
-        sitesHost.appendChild(
-          h(
-            "div",
-            { className: "ove-ph-siteshead" },
-            `One binding site: ${oneBased(site.start)}–${oneBased(site.end)}, ` +
-              `${site.bottomStrand ? "bottom" : "top"} strand, ` +
-              `${site.annealLength} nt pairing` +
-              (site.mismatchCount ? `, ${site.mismatchCount} mismatch${site.mismatchCount > 1 ? "es" : ""}` : "") +
-              (site.indel
-                ? site.indel.kind === "insertion"
-                  ? ", 1 base inserted"
-                  : ", 1 template base skipped"
-                : "") +
-              (site.fivePrimeOnly ? ", 3′ end unpaired" : ""),
-            button("Go to", () => goToSite(site), {
-              minimal: true,
-              icon: "locate",
-              title: "Select this site in the editor",
-            })
-          )
-        );
-        return;
+      // A counter rather than a sentence: which site is on screen out of how
+      // many there are, the way a sequence viewer states it (#62). The
+      // details sit next to it so one line answers where and how well.
+      const step = (d) => {
+        activeIndex = (activeIndex + d + count) % count;
+        renderStats();
+        renderSites();
+        notifySite();
+      };
+      const head = h(
+        "div",
+        { className: "ove-ph-siteshead" },
+        h("span", { className: "ove-ph-sitecount" }, `Binding site: (${activeIndex + 1}/${count})`)
+      );
+      if (count > 1) {
+        head.appendChild(button("", () => step(-1), { minimal: true, icon: "chevron-left", title: "Previous binding site" }));
+        head.appendChild(button("", () => step(1), { minimal: true, icon: "chevron-right", title: "Next binding site" }));
       }
-      sitesHost.appendChild(
+      head.appendChild(
         h(
-          "div",
-          { className: "ove-ph-siteshead" },
-          `${count} binding sites, best first`,
-          h("span", { className: "ove-cl-hint" }, " — click one to show it, or go to it on the map")
+          "span",
+          { className: "ove-ph-sitewhere" },
+          `${oneBased(site.start)} .. ${oneBased(site.end)} · ` +
+            `${site.bottomStrand ? "bottom" : "top"} strand · ` +
+            `${site.annealLength} nt pairing` +
+            (site.mismatchCount ? ` · ${site.mismatchCount} mismatch${site.mismatchCount > 1 ? "es" : ""}` : "") +
+            (site.indel
+              ? site.indel.kind === "insertion"
+                ? " · 1 base inserted"
+                : " · 1 template base skipped"
+              : "") +
+            (site.fivePrimeOnly ? " · 3′ end unpaired" : "")
         )
       );
+      head.appendChild(
+        button("Go to", () => goToSite(site), {
+          minimal: true,
+          icon: "locate",
+          title: "Select this site in the editor",
+        })
+      );
+      sitesHost.appendChild(head);
+      if (count === 1) return;
       sitesHost.appendChild(
         table(
           [

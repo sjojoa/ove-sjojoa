@@ -323,6 +323,19 @@ details.ove-cl-details summary {
 .ove-ph-siteshead {
   font-weight: 600;
   opacity: 0.9;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* the counter names the thing, the position answers it (#62) */
+.ove-ph-sitecount {
+  font-weight: 400;
+  opacity: 0.7;
+}
+.ove-ph-siteshead .bp3-button {
+  min-height: 20px;
+  min-width: 20px;
+  padding: 0;
 }
 .ove-ph-sites .ove-cl-callout {
   margin-top: 4px;
