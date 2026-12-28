@@ -37,22 +37,25 @@
     (p.annotationTypePlural === "primers" ||
       (p.initialValues && p.initialValues.type === "primer_bind"));
 
-  // A primer being created rather than edited, over a range of a single base.
-  // That is what OVE hands the dialog when there was no selection: it falls
-  // back to the caret, as `{ start: caret, end: caret }`. Seeding the Bases
-  // field from the template there would put one stray letter in the box --
-  // whichever base the caret happened to be sitting on -- which is not a
-  // primer and has to be deleted before anything can be typed or pasted.
+  // Shorter than this, a selection is not offered as a primer's bases (#62).
+  // It would have to be deleted before anything could be typed or pasted,
+  // which is worse than an empty box.
+  const MIN_SELECTION_BASES = 12;
+
+  // A primer being created rather than edited, over a range too short to be
+  // one. With no selection OVE falls back to the caret and hands the dialog
+  // `{ start: caret, end: caret }`, so that case is covered by the same test.
   //
-  // A deliberate one-base selection is indistinguishable from a bare caret
-  // here, and lands in the same place. That is fine: a 1 nt primer is not a
-  // primer either, so starting empty is the right answer for both.
+  // This is the gate that matters. The editor has one of its own, on the
+  // Bases field's default, but it never runs: this module seeds the field
+  // from its binding-site view before that field mounts.
   function isNewEmptyRange() {
     const init = (props && props.initialValues) || {};
     if (init.id) return false;
     const start = Number(init.start !== undefined ? init.start : props.start);
     const end = Number(init.end !== undefined ? init.end : props.end);
-    return Number.isFinite(start) && start === end;
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return false;
+    return Math.abs(end - start) + 1 < MIN_SELECTION_BASES;
   }
 
   // What the dialog starts from: the primer's own bases if it has any, else

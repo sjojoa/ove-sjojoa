@@ -52,9 +52,17 @@ describe("the primer dialog's starting bases (#18)", () => {
       assert.strictEqual(api.isNewEmptyRange(), true);
     });
 
-    it("is false once the range covers more than one base", () => {
+    it("is true for a selection too short to be a primer (#62)", () => {
       const api = load();
+      // 8 bases: it would have to be deleted before anything could be typed
       api._setProps(dialogProps({ end: 12, initialValues: { start: 5, end: 12 } }));
+      assert.strictEqual(api.isNewEmptyRange(), true);
+    });
+
+    it("is false once the range is long enough to be a primer", () => {
+      const api = load();
+      // 12 bases, the threshold itself
+      api._setProps(dialogProps({ end: 16, initialValues: { start: 5, end: 16 } }));
       assert.strictEqual(api.isNewEmptyRange(), false);
     });
 
@@ -89,16 +97,16 @@ describe("the primer dialog's starting bases (#18)", () => {
 
     it("still seeds from the template when a real selection was made", () => {
       const api = load();
-      api._setProps(dialogProps({ start: 1, end: 6, initialValues: { start: 1, end: 6 } }));
-      assert.strictEqual(api.startingBases(), "ATGGGC");
+      api._setProps(dialogProps({ start: 1, end: 12, initialValues: { start: 1, end: 12 } }));
+      assert.strictEqual(api.startingBases(), "ATGGGCAGCAGC");
     });
 
     it("reverse-complements the template stretch for a bottom-strand primer", () => {
       const api = load();
       api._setProps(
-        dialogProps({ start: 1, end: 6, forward: false, initialValues: { start: 1, end: 6 } })
+        dialogProps({ start: 1, end: 12, forward: false, initialValues: { start: 1, end: 12 } })
       );
-      assert.strictEqual(api.startingBases(), "GCCCAT");
+      assert.strictEqual(api.startingBases(), "GCTGCTGCCCAT");
     });
 
     it("prefers the primer's own bases over anything else", () => {

@@ -2,5 +2,5 @@
   "comment": "The open-vector-editor fork this app is built against. scripts/build-ove.sh clones or updates this checkout, builds packages/ove and copies the result into vendor/ove. Bump 'ref' to take new fork work.",
   "repo": "git@github.com:sjojoa/tg-oss.git",
   "branch": "master",
-  "ref": "bb4018bde8a24cfae954b902472612bd679a5ec1"
+  "ref": "45f45f868184cfe2f2242cc01bd4b78f5426f3e0"
 }

@@ -111,15 +111,27 @@
       });
     }
 
+    // A base that does not pair is lifted onto its own line above the primer,
+    // the way a bench drawing steps a tail or a mismatch up off the duplex.
+    // The eye then reads one straight run of paired bases, with the
+    // unpaired ones standing clear of it rather than hiding in the middle.
+    const isRaised = (c) => c.state === "tail" || c.state === "mismatch";
+    const hasRaised = columns.some(isRaised);
+    const raisedLine = hasRaised
+      ? h(
+          "div",
+          { className: "ove-ph-line ove-ph-raised" },
+          span("   ", ""),
+          columns.map((c) => span(isRaised(c) ? c.base || " " : " ", isRaised(c) ? "ove-ph-bad" : "")),
+          span("   ", "")
+        )
+      : null;
     const primerLine = h(
       "div",
       { className: "ove-ph-line" },
       span("5′ ", "ove-ph-end"),
       columns.map((c) =>
-        span(
-          c.base || " ",
-          c.state === "tail" ? "ove-ph-tail" : c.state === "mismatch" ? "ove-ph-bad" : c.state === "match" ? "ove-ph-good" : ""
-        )
+        span(isRaised(c) ? " " : c.base || " ", c.state === "match" ? "ove-ph-good" : "")
       ),
       span(" 3′", "ove-ph-end")
     );
@@ -127,7 +139,7 @@
       "div",
       { className: "ove-ph-line ove-ph-bars" },
       span("   ", ""),
-      columns.map((c) => span(c.state === "match" ? "|" : c.state === "mismatch" ? "×" : " ", c.state === "mismatch" ? "ove-ph-bad" : ""))
+      columns.map((c) => span(c.state === "match" ? "|" : " ", ""))
     );
     const templateLine = h(
       "div",
@@ -149,7 +161,8 @@
     return h(
       "div",
       { className: "ove-ph-align" },
-      h("div", { className: "ove-ph-alignscroll" }, primerLine, bars, templateLine),
+      h("div", { className: "ove-ph-alignscroll" }, raisedLine,
+      primerLine, bars, templateLine),
       h("div", { className: "ove-ph-strandnote" }, strandNote)
     );
   }
@@ -345,7 +358,7 @@
       const clean = String(input.value || "").replace(/[^A-Za-z]/g, "");
       if (!clean) return;
       if (!result.sites.length) {
-        message.appendChild(U.callout(result.reason || "No binding site.", "warning"));
+        message.appendChild(U.callout("No binding site found.", "warning"));
         const note = typeof opts.noSiteNote === "function" ? opts.noSiteNote() : null;
         if (note) message.appendChild(U.callout(note, "warning"));
         // The commonest reason a real primer finds nothing is that its 3' end

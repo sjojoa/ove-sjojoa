@@ -406,3 +406,16 @@ details.ove-cl-details summary {
 /* Enzyme table: a cutter is worth reading, a non-cutter is there on purpose */
 .ove-cl-cutter { font-weight: 700; }
 .ove-cl-noncutter { opacity: 0.55; }
+
+/* A base that does not pair sits on its own line above the primer, so a tail
+   or a mismatch is read as standing off the duplex rather than part of it. */
+.ove-ph-raised {
+  margin-bottom: -2px;
+}
+.ove-ph-raised .ove-ph-bad {
+  color: #c23030;
+  font-weight: 700;
+}
+.bp3-dark .ove-ph-raised .ove-ph-bad {
+  color: #ff7373;
+}
