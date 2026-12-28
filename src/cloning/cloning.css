@@ -535,3 +535,71 @@ details.ove-cl-details summary {
   margin-right: 5px;
   opacity: 0.7;
 }
+
+/* --- Add/Edit Primer: the dialog's own chrome (#62) ---------------------- */
+/* Rounded card on a white body, with the title band tinted above it, rather
+   than Blueprint's square grey sheet. Scoped to dialogs carrying the
+   hybridisation view so no other dialog changes. */
+.bp3-dialog:has(.ove-ph-dialog-host) {
+  border-radius: 12px;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 8px 28px rgba(16, 22, 26, 0.22);
+  padding-bottom: 0;
+}
+.bp3-dialog:has(.ove-ph-dialog-host) .bp3-dialog-header {
+  background: #f1f5f9;
+  border-bottom: 1px solid #dde5ec;
+  box-shadow: none;
+  border-radius: 0;
+  padding-left: 20px;
+}
+.bp3-dialog:has(.ove-ph-dialog-host) .bp3-dialog-header .bp3-heading {
+  font-weight: 700;
+  color: #1c2b3a;
+}
+.bp3-dialog:has(.ove-ph-dialog-host) .bp3-dialog-body {
+  background: #ffffff;
+  margin: 0;
+  padding: 18px 20px 4px;
+}
+/* the subtitle belongs with the title, so it sits on the header's tint and
+   spans the full width under it */
+.bp3-dialog:has(.ove-ph-dialog-host) .ove-dialog-subtitle {
+  background: #f1f5f9;
+  border-bottom: 1px solid #dde5ec;
+  margin: -18px -20px 16px;
+  padding: 0 20px 12px;
+  margin-top: -18px;
+}
+.bp3-dialog:has(.ove-ph-dialog-host) .bp3-dialog-footer,
+.bp3-dialog:has(.ove-ph-dialog-host) .width100 {
+  padding: 12px 20px 16px;
+  border-top: 1px solid #dde5ec;
+  margin-top: 14px;
+  background: #fafcfe;
+}
+.bp3-dark .bp3-dialog:has(.ove-ph-dialog-host) {
+  background: #2f343c;
+}
+.bp3-dark .bp3-dialog:has(.ove-ph-dialog-host) .bp3-dialog-header,
+.bp3-dark .bp3-dialog:has(.ove-ph-dialog-host) .ove-dialog-subtitle,
+.bp3-dark .bp3-dialog:has(.ove-ph-dialog-host) .width100 {
+  background: #383e47;
+  border-color: #404854;
+}
+.bp3-dark .bp3-dialog:has(.ove-ph-dialog-host) .bp3-dialog-body {
+  background: #2f343c;
+}
+.bp3-dark .bp3-dialog:has(.ove-ph-dialog-host) .bp3-dialog-header .bp3-heading {
+  color: #f6f7f9;
+}
+/* strand choice and the reverse-complement that goes with it, on one line */
+.ove-strand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ove-strand-row .bp3-form-group {
+  margin-bottom: 0;
+}

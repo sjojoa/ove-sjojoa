@@ -172,6 +172,15 @@
     }
     return dG;
   }
+  // Primer3's "3' stability": the stacking ΔG37 of the last five bases. A 3'
+  // end that is too stable primes off partial matches elsewhere, so this is
+  // read as a warning sign rather than a target to maximise.
+  function endStability(seqIn) {
+    const s = clean(seqIn);
+    if (s.length < 2) return 0;
+    return stackDG(s.slice(-5));
+  }
+
   // Turner hairpin loop initiation ΔG37 by loop size (kcal/mol)
   const HAIRPIN_LOOP = { 3: 5.4, 4: 5.6, 5: 5.7, 6: 5.4, 7: 6.0, 8: 6.1, 9: 6.2 };
 
@@ -743,7 +752,7 @@
 
   const api = {
     clean, complement, revcomp, gcPercent, molecularWeight, circSlice,
-    tm, duplexDG, bestDimer, bestHairpin, analyzeOligo, annealingTemps, DEFAULT_CONDITIONS,
+    tm, duplexDG, endStability, bestDimer, bestHairpin, analyzeOligo, annealingTemps, DEFAULT_CONDITIONS,
     designPrimers, PRIMER_DEFAULTS, getEnzyme, COMMON_ENZYMES, DEFAULT_LEADER, enzymesByName,
     cutPositions, digest, sliceSeqData, reverseSeqData, concatSeqData, fragmentPiece, endsCompatible,
     ligateCircular, restrictionClone, insertFits, CODON_TABLE, chooseCodon, designMutagenesis, mutateSeqData,

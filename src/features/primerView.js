@@ -363,6 +363,11 @@
         const t = D.tm(clean);
         if (Number.isFinite(t)) chips.push(`Tm ${t.toFixed(1)} °C (whole oligo)`);
       }
+      // how tightly the last five bases stack: a 3' end that is too stable
+      // primes off partial matches somewhere else on the template
+      if (D && D.endStability && clean.length >= 5) {
+        chips.push(`3′ ΔG ${D.endStability(clean).toFixed(1)} kcal/mol`);
+      }
       chips.forEach((c) => stats.appendChild(h("span", { className: "ove-ph-chip" }, c)));
       // A Tm means nothing without the buffer it was computed at, but that
       // sentence is long and the summary is read at a glance, so it lives
@@ -567,7 +572,9 @@
 
     const advanced = opts.card
       ? (() => {
-          const body = h("div", { className: "ove-ph-advbody" }, toolbar, paramsPanel);
+          // the row itself does the hiding, so the panel inside it is shown
+          paramsPanel.style.display = "";
+          const body = h("div", { className: "ove-ph-advbody" }, paramsPanel);
           body.style.display = "none";
           const caret = h("span", { className: "bp3-icon bp3-icon-caret-right ove-ph-caret" });
           const row = h(
@@ -585,7 +592,7 @@
               },
               caret,
               h("strong", {}, "Advanced"),
-              h("span", { className: "tg-advanced-options-summary" }, "Reverse complement, parameters")
+              h("span", { className: "tg-advanced-options-summary" }, "Which binding sites are reported")
             ),
             body
           );
