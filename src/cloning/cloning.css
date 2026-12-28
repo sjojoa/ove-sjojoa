@@ -437,18 +437,18 @@ details.ove-cl-details summary {
 /* The dialog asks a question — where does this oligo bind — so the answer
    gets a frame and a heading rather than sitting loose among the fields. */
 .ove-ph-card {
-  border: 1px solid #d8e1e8;
-  border-radius: 6px;
-  padding: 10px 12px;
-  background: rgba(191, 204, 214, 0.08);
+  border: 1px solid #d6e3f3;
+  border-radius: 8px;
+  padding: 12px 14px;
+  background: #eef4fb;
   display: flex;
   flex-direction: column;
   gap: 6px;
   min-width: 0;
 }
 .bp3-dark .ove-ph-card {
-  border-color: #404854;
-  background: rgba(16, 22, 26, 0.2);
+  border-color: #3c4a5c;
+  background: #262d38;
 }
 .ove-ph-cardhead {
   font-size: 11px;
@@ -461,8 +461,7 @@ details.ove-cl-details summary {
   font-size: 11px;
   font-weight: 600;
   opacity: 0.55;
-  border-top: 1px solid rgba(138, 155, 168, 0.25);
-  padding-top: 6px;
+  padding-top: 4px;
   margin-top: 2px;
 }
 /* in the card the chips are a row of their own under the alignment, not a
@@ -472,14 +471,27 @@ details.ove-cl-details summary {
   gap: 6px;
 }
 .ove-ph-card .ove-ph-chip {
-  background: none;
-  border: 1px solid #d8e1e8;
-  border-radius: 4px;
-  padding: 2px 8px;
+  background: #ffffff;
+  border: 1px solid #d6e3f3;
+  border-radius: 6px;
+  padding: 4px 10px;
   font-size: 11px;
 }
 .bp3-dark .ove-ph-card .ove-ph-chip {
-  border-color: #404854;
+  background: #2f343c;
+  border-color: #3c4a5c;
+}
+/* the alignment sits on a white sheet inside the blue panel */
+.ove-ph-card .ove-ph-alignhost {
+  background: #ffffff;
+  border: 1px solid #d6e3f3;
+  border-radius: 6px;
+  padding: 8px 10px;
+  overflow-x: auto;
+}
+.bp3-dark .ove-ph-card .ove-ph-alignhost {
+  background: #2f343c;
+  border-color: #3c4a5c;
 }
 
 /* The two collapsibles at the foot of the dialog, as rows rather than bare
@@ -541,10 +553,11 @@ details.ove-cl-details summary {
    than Blueprint's square grey sheet. Scoped to dialogs carrying the
    hybridisation view so no other dialog changes. */
 .bp3-dialog:has(.ove-ph-dialog-host) {
-  border-radius: 12px;
+  border-radius: 14px;
   overflow: hidden;
   background: #ffffff;
-  box-shadow: 0 8px 28px rgba(16, 22, 26, 0.22);
+  border: 1px solid #d6dfe8;
+  box-shadow: 0 10px 32px rgba(16, 22, 26, 0.2);
   padding-bottom: 0;
 }
 .bp3-dialog:has(.ove-ph-dialog-host) .bp3-dialog-header {
@@ -561,7 +574,7 @@ details.ove-cl-details summary {
 .bp3-dialog:has(.ove-ph-dialog-host) .bp3-dialog-body {
   background: #ffffff;
   margin: 0;
-  padding: 18px 20px 4px;
+  padding: 18px 20px 0;
 }
 /* the subtitle belongs with the title, so it sits on the header's tint and
    spans the full width under it */
@@ -576,8 +589,11 @@ details.ove-cl-details summary {
 .bp3-dialog:has(.ove-ph-dialog-host) .width100 {
   padding: 12px 20px 16px;
   border-top: 1px solid #dde5ec;
-  margin-top: 14px;
+  margin: 14px -20px 0;
   background: #fafcfe;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
 }
 .bp3-dark .bp3-dialog:has(.ove-ph-dialog-host) {
   background: #2f343c;
@@ -602,4 +618,26 @@ details.ove-cl-details summary {
 }
 .ove-strand-row .bp3-form-group {
   margin-bottom: 0;
+}
+
+/* the little corner marks that show the dialog resizes: one thin arc that
+   follows the dialog's own rounding, not a square double chevron */
+.bp3-dialog:has(.ove-ph-dialog-host)::before,
+.bp3-dialog:has(.ove-ph-dialog-host)::after {
+  bottom: 6px;
+  width: 12px;
+  height: 12px;
+  border-style: solid;
+  border-width: 0 0 2px;
+  border-color: #b6c2cf;
+}
+.bp3-dialog:has(.ove-ph-dialog-host)::before {
+  left: 6px;
+  border-left-width: 2px;
+  border-bottom-left-radius: 9px;
+}
+.bp3-dialog:has(.ove-ph-dialog-host)::after {
+  right: 6px;
+  border-right-width: 2px;
+  border-bottom-right-radius: 9px;
 }

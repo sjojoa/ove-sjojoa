@@ -200,7 +200,7 @@
     input.value = bases;
 
     const stats = h("div", { className: "ove-ph-stats" });
-    const alignHost = h("div", {});
+    const alignHost = h("div", { className: "ove-ph-alignhost" });
     const sitesHost = h("div", { className: "ove-ph-sites" });
     const message = h("div", {});
 
