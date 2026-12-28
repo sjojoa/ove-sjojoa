@@ -630,6 +630,7 @@ details.ove-cl-details summary {
   border-style: solid;
   border-width: 0 0 2px;
   border-color: #b6c2cf;
+  z-index: 2; /* the sticky footer would otherwise paint over it */
 }
 .bp3-dialog:has(.ove-ph-dialog-host)::before {
   left: 6px;
