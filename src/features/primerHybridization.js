@@ -74,31 +74,94 @@
   }
 
   // One alignment, anchored with the primer's 3'-terminal base on `anchor`.
+  //
+  // The walk counts two things that are usually the same: kp, how far 5' of
+  // the 3' end we are along the primer, and kt, how far along the template.
+  // A single-base bulge makes them differ -- an extra base in the primer that
+  // the template has no partner for, or a template base the primer skips --
+  // and without that the bases 5' of an insertion all land against the wrong
+  // partners and the whole run is written off as a tail.
   function growFrom3Prime(seq, primer, anchor, bottomStrand, params, isCircular) {
     const len = primer.length;
     const n = seq.length;
     const mismatches = [];
+    const map = new Array(len).fill(null);
+    let indel = null;
     let lastMatch = -1;
-    let k = 0;
-    for (; k < len && k < n; k++) {
-      const at = partnerAt(seq, anchor, k, bottomStrand, isCircular);
+    let kp = 0;
+    let kt = 0;
+    const baseAt = (steps) => {
+      const at = partnerAt(seq, anchor, steps, bottomStrand, isCircular);
+      if (!at) return null;
+      return { index: at.index, base: bottomStrand ? seq[at.index] : comp(seq[at.index]) };
+    };
+    for (; kp < len && kt < n; kp++, kt++) {
+      const at = baseAt(kt);
       if (!at) break;
-      const primerBase = primer[len - 1 - k];
-      const templateBase = bottomStrand ? seq[at.index] : comp(seq[at.index]);
-      if (pairs(templateBase, primerBase)) {
-        lastMatch = k;
+      const primerBase = primer[len - 1 - kp];
+      if (pairs(at.base, primerBase)) {
+        lastMatch = kp;
+        map[len - 1 - kp] = at.index;
         continue;
       }
-      // Inside the protected 3' end, a mismatch is fatal: a polymerase will
+      // Inside the protected 3' end nothing is forgiven: a polymerase will
       // not extend from an unpaired 3' terminus however good the rest looks.
-      if (k < params.minMatch3Prime) return null;
+      if (kp < params.minMatch3Prime) return null;
+
+      // A bulge, before calling this a mismatch. One or the other, once.
+      //
+      // Only when a decent run of pairing follows it. Any two sequences can
+      // be made to agree for one more base by sliding one along, so without
+      // that a 5' tail gets eaten a base at a time instead of being called a
+      // tail -- which is the thing this view exists to tell apart.
+      const RUN_AFTER_INDEL = 6;
+      const runFrom = (p0, t0) => {
+        let run = 0;
+        for (let i = 0; p0 + i < len && t0 + i < n; i++) {
+          const b = baseAt(t0 + i);
+          if (!b || !pairs(b.base, primer[len - 1 - (p0 + i)])) break;
+          run += 1;
+        }
+        return run;
+      };
+      if (params.allowSingleIndel !== false && !indel) {
+        const nextPrimer = kp + 1 < len ? primer[len - 1 - (kp + 1)] : null;
+        const nextTemplate = baseAt(kt + 1);
+        // an extra base in the primer: it has no partner, and the base 5' of
+        // it pairs with the template base this one failed against
+        if (nextPrimer && pairs(at.base, nextPrimer) && runFrom(kp + 1, kt) >= RUN_AFTER_INDEL) {
+          indel = { kind: "insertion", primerIndex: len - 1 - kp, base: primerBase.toUpperCase() };
+          map[len - 1 - kp] = null;
+          kt -= 1; // the template does not advance for an inserted base
+          continue;
+        }
+        // a base the primer skips: the template has one the primer does not
+        if (
+          nextTemplate &&
+          pairs(nextTemplate.base, primerBase) &&
+          runFrom(kp, kt + 1) >= RUN_AFTER_INDEL
+        ) {
+          indel = {
+            kind: "deletion",
+            primerIndex: len - 1 - kp,
+            templateIndex: at.index,
+            templateBase: at.base.toUpperCase(),
+          };
+          // the loop header advances the template; the primer stays where it
+          // is, so this base meets the next template base along
+          kp -= 1;
+          continue;
+        }
+      }
+
       if (!params.allowIsolatedMismatch || mismatches.length) break;
       mismatches.push({
-        primerIndex: len - 1 - k,
+        primerIndex: len - 1 - kp,
         templateIndex: at.index,
         base: primerBase.toUpperCase(),
-        templateBase: templateBase.toUpperCase(),
+        templateBase: at.base.toUpperCase(),
       });
+      map[len - 1 - kp] = at.index;
     }
     // The annealing region has to end on a pairing base at both ends; a
     // mismatch at its 5' edge is just the first base of the tail.
@@ -107,11 +170,22 @@
     const kept = mismatches.filter((m) => len - 1 - m.primerIndex < L);
 
     const annealSeq = primer.slice(len - L);
-    const tm = tmOf(annealSeq);
+    // the bulged base pairs with nothing, so it contributes no stacking
+    const inAnneal = indel && len - 1 - indel.primerIndex < L ? indel : null;
+    const pairedSeq =
+      inAnneal && inAnneal.kind === "insertion"
+        ? annealSeq.slice(0, inAnneal.primerIndex - (len - L)) +
+          annealSeq.slice(inAnneal.primerIndex - (len - L) + 1)
+        : annealSeq;
+    const tm = tmOf(pairedSeq);
     if (Number.isFinite(tm) && tm < params.minTm) return null;
 
+    // the template covers one base fewer than the primer across an insertion,
+    // and one more across a deletion
+    const templateSpan =
+      L + (inAnneal ? (inAnneal.kind === "insertion" ? -1 : 1) : 0);
     const end3 = anchor;
-    const other = bottomStrand ? anchor + L - 1 : anchor - L + 1;
+    const other = bottomStrand ? anchor + templateSpan - 1 : anchor - templateSpan + 1;
     const wrapped = ((other % n) + n) % n;
     return {
       start: bottomStrand ? end3 : wrapped,
@@ -124,6 +198,8 @@
       tailLength: len - L,
       mismatches: kept,
       mismatchCount: kept.length,
+      indel: inAnneal,
+      map,
       tm,
       fivePrimeOnly: false,
     };
@@ -232,7 +308,11 @@
       // site is anchored the other way round
       const inAnneal = site.fivePrimeOnly ? i < site.annealLength : i >= len - site.annealLength;
       let templateIndex = null;
-      if (inAnneal && n) {
+      if (inAnneal && n && site.map) {
+        // the walk recorded which template base each primer base met, which
+        // is the only honest answer once a bulge is in play
+        templateIndex = site.map[i];
+      } else if (inAnneal && n) {
         const raw = site.fivePrimeOnly
           ? site.bottomStrand
             ? (site.end - i)
@@ -248,7 +328,13 @@
           : (site.bottomStrand ? seq[templateIndex] : comp(seq[templateIndex])).toUpperCase();
       out.push({
         base: primer[i].toUpperCase(),
-        state: !inAnneal ? "tail" : mm.has(i) ? "mismatch" : "match",
+        state: !inAnneal
+          ? "tail"
+          : site.indel && site.indel.kind === "insertion" && site.indel.primerIndex === i
+            ? "insertion"
+            : mm.has(i)
+              ? "mismatch"
+              : "match",
         templateIndex,
         partner,
       });

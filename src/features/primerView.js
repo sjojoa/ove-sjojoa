@@ -115,7 +115,8 @@
     // the way a bench drawing steps a tail or a mismatch up off the duplex.
     // The eye then reads one straight run of paired bases, with the
     // unpaired ones standing clear of it rather than hiding in the middle.
-    const isRaised = (c) => c.state === "tail" || c.state === "mismatch";
+    const isRaised = (c) =>
+      c.state === "tail" || c.state === "mismatch" || c.state === "insertion";
     const hasRaised = columns.some(isRaised);
     const raisedLine = hasRaised
       ? h(
@@ -265,7 +266,27 @@
           },
           { minimal: true, icon: "floppy-disk" }
         )
-      )
+      ),
+      // what every Tm in this view assumes, next to the parameters rather
+      // than in the summary, which is read at a glance (#62)
+      (() => {
+        const note = window.oveTmNote;
+        if (!note) return null;
+        const where = window.oveSelectionStats;
+        return h(
+          "div",
+          { className: "ove-ph-param-row" },
+          h(
+            "a",
+            {
+              className: "ove-ph-tmnote",
+              title: "What this melting temperature assumes",
+              onclick: () => where && where.showConditions && where.showConditions(),
+            },
+            note.shortNote()
+          )
+        );
+      })()
     );
     const paramsToggle = button(
       "Parameters",
@@ -314,7 +335,7 @@
         // rather than quoting a number that looks exact
         chips.push(
           `Tm ${Number.isFinite(site.tm) ? site.tm.toFixed(1) : "–"} °C` +
-            (site.mismatchCount
+            (site.mismatchCount || site.indel
               ? " (as if perfectly paired)"
               : site.tailLength
               ? " (paired stretch)"
@@ -325,29 +346,22 @@
         if (site.tailLength) {
           chips.push(`${site.tailLength} nt ${site.fivePrimeOnly ? "3′" : "5′"} tail`);
         }
+        if (site.indel) {
+          chips.push(
+            site.indel.kind === "insertion"
+              ? "1 base inserted (bulge)"
+              : "1 template base skipped"
+          );
+        }
       } else if (D) {
         const t = D.tm(clean);
         if (Number.isFinite(t)) chips.push(`Tm ${t.toFixed(1)} °C (whole oligo)`);
       }
       chips.forEach((c) => stats.appendChild(h("span", { className: "ove-ph-chip" }, c)));
-      // A Tm means nothing without the buffer it was computed at, and this is
-      // the view people read one off while designing. Same wording and the
-      // same dialog as the status bar, so the two cannot disagree (#27).
-      const note = window.oveTmNote;
-      if (note && chips.some((c) => String(c).startsWith("Tm "))) {
-        const where = window.oveSelectionStats;
-        stats.appendChild(
-          h(
-            "a",
-            {
-              className: "ove-ph-tmnote",
-              title: "What this melting temperature assumes",
-              onclick: () => where && where.showConditions && where.showConditions(),
-            },
-            note.shortNote()
-          )
-        );
-      }
+      // A Tm means nothing without the buffer it was computed at, but that
+      // sentence is long and the summary is read at a glance, so it lives
+      // with the parameters it describes (#62). Same wording and the same
+      // dialog as the status bar, so the two cannot disagree (#27).
     }
 
     function renderSites() {
@@ -415,6 +429,11 @@
               `${site.bottomStrand ? "bottom" : "top"} strand, ` +
               `${site.annealLength} nt pairing` +
               (site.mismatchCount ? `, ${site.mismatchCount} mismatch${site.mismatchCount > 1 ? "es" : ""}` : "") +
+              (site.indel
+                ? site.indel.kind === "insertion"
+                  ? ", 1 base inserted"
+                  : ", 1 template base skipped"
+                : "") +
               (site.fivePrimeOnly ? ", 3′ end unpaired" : ""),
             button("Go to", () => goToSite(site), {
               minimal: true,

@@ -264,3 +264,56 @@ describe("primer hybridisation: reverse complement", () => {
     assert.strictEqual(findSites(T, flipped, {}).sites[0].bottomStrand, true);
   });
 });
+
+describe("a single-base bulge (#62)", () => {
+  const region = "GTCACGCACAGGCGCGCCCTCCTG";
+  const tpl = "TTACGGATACCTGTCCGCCTTT" + region + "ACTTCACGCAGGTTACCGGAT";
+  const site = (primer, opts) => findSites(tpl, primer, { isCircular: false, ...opts }).sites[0];
+
+  it("reads an extra base in the primer as a bulge, not as a tail", () => {
+    const s = site("GTCACGCATCAGGCGCGCCCTCCTG");
+    assert.strictEqual(s.annealLength, 25);
+    assert.strictEqual(s.tailLength, 0);
+    assert.strictEqual(s.mismatchCount, 0);
+    assert.strictEqual(s.indel.kind, "insertion");
+  });
+
+  it("reads a base the primer skips as a bulge on the template side", () => {
+    const s = site("GTCACGCAAGGCGCGCCCTCCTG");
+    assert.strictEqual(s.tailLength, 0);
+    assert.strictEqual(s.indel.kind, "deletion");
+  });
+
+  it("still prefers a plain mismatch when one explains the primer", () => {
+    const s = site("GTCACGCATAGGCGCGCCCTCCTG");
+    assert.strictEqual(s.mismatchCount, 1);
+    assert.strictEqual(s.indel, null);
+  });
+
+  it("leaves a clean primer alone", () => {
+    const s = site(region);
+    assert.strictEqual(s.annealLength, region.length);
+    assert.strictEqual(s.indel, null);
+    assert.strictEqual(s.mismatchCount, 0);
+  });
+
+  it("allows only one bulge", () => {
+    // two separate extra bases
+    const s = site("GTCACGCATCAGGCGTCGCCCTCCTG");
+    assert.ok(!s || s.tailLength > 0, "a second bulge should not be absorbed");
+  });
+
+  it("can be turned off", () => {
+    const s = site("GTCACGCATCAGGCGCGCCCTCCTG", { params: { ...DEFAULT_PARAMS, allowSingleIndel: false } });
+    assert.ok(!s || s.tailLength > 0);
+  });
+
+  it("marks the bulged base in the alignment rows", () => {
+    const primer = "GTCACGCATCAGGCGCGCCCTCCTG";
+    const s = site(primer);
+    const rows = alignment(s, primer, tpl);
+    const ins = rows.filter((r) => r.state === "insertion");
+    assert.strictEqual(ins.length, 1);
+    assert.strictEqual(ins[0].partner, null, "a bulged base pairs with nothing");
+  });
+});
