@@ -358,6 +358,82 @@
     return out;
   }
 
+  // The alignment as drawn columns: one per printed position, each carrying
+  // the template base it actually sits over, with `context` flanks either end.
+  //
+  // The template index comes off the walk's own map, not from counting out
+  // from an anchor. Counting assumes one primer base per template base, which
+  // a bulge breaks: every column to one side of it then shows a partner that
+  // base never met, and the duplex reads as a run of mismatches that are not
+  // there.
+  function alignmentColumns(site, primerIn, template, isCircular, context) {
+    const rows = alignment(site, primerIn, template);
+    const seq = clean(template);
+    const n = seq.length;
+    const CONTEXT = context == null ? 8 : context;
+    const step = site.bottomStrand ? -1 : 1;
+    const stepFrom = (idx, d) => {
+      if (idx == null || !n) return null;
+      const raw = idx + d;
+      if (raw >= 0 && raw < n) return raw;
+      return isCircular ? ((raw % n) + n) % n : null;
+    };
+    const partnerAt = (idx) =>
+      idx == null ? null : (site.bottomStrand ? seq[idx] : comp(seq[idx])).toUpperCase();
+
+    const cols = rows.map((row) => ({
+      onSite: true,
+      base: row.base,
+      state: row.state,
+      templateIndex: row.templateIndex,
+    }));
+    // A template base the primer steps over gets a column of its own with
+    // nothing above it, so the gap stays visible and the two lines stay in
+    // register instead of closing up over it. It sits 3' of the primer base
+    // that stepped over it.
+    if (site.indel && site.indel.kind === "deletion" && site.indel.primerIndex < rows.length) {
+      cols.splice(site.indel.primerIndex + 1, 0, {
+        onSite: true,
+        base: null,
+        state: "skipped",
+        templateIndex: site.indel.templateIndex,
+      });
+    }
+    // The template under the 5' tail and the flanks, stepped out from the
+    // outermost mapped column: away from the bulge the two strands advance
+    // together again. An inserted base keeps its null — the template has
+    // nothing under it, and that blank is the bulge.
+    const first = cols.findIndex((c) => c.templateIndex != null);
+    let last = -1;
+    cols.forEach((c, i) => {
+      if (c.templateIndex != null) last = i;
+    });
+    if (first >= 0) {
+      for (let i = first - 1; i >= 0; i--)
+        cols[i].templateIndex = stepFrom(cols[i + 1].templateIndex, -step);
+      for (let i = last + 1; i < cols.length; i++)
+        cols[i].templateIndex = stepFrom(cols[i - 1].templateIndex, step);
+      for (let k = 0; k < CONTEXT; k++) {
+        cols.unshift({
+          onSite: false,
+          base: null,
+          state: "context",
+          templateIndex: stepFrom(cols[0].templateIndex, -step),
+        });
+        cols.push({
+          onSite: false,
+          base: null,
+          state: "context",
+          templateIndex: stepFrom(cols[cols.length - 1].templateIndex, step),
+        });
+      }
+    }
+    cols.forEach((c) => {
+      c.partner = partnerAt(c.templateIndex);
+    });
+    return cols;
+  }
+
   // "1 240–259 (top) · 20 nt annealing · 6 nt 5′ tail · 1 mismatch · Tm 61.2 °C"
   function describe(site) {
     const bits = [
@@ -378,5 +454,5 @@
 
   const reverseComplement = (seq) => search.reverseComplement(clean(seq)).toUpperCase();
 
-  return { findSites, alignment, describe, reverseComplement, DEFAULT_PARAMS };
+  return { findSites, alignment, alignmentColumns, describe, reverseComplement, DEFAULT_PARAMS };
 });

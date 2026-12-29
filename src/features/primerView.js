@@ -69,47 +69,8 @@
   // telling a tail apart from a mismatch.
   function alignmentBlock(site, primer, template, isCircular) {
     const { h } = ui();
-    const rows = H().alignment(site, primer, template);
-    const seq = String(template || "").toUpperCase();
-    const n = seq.length;
-    const CONTEXT = 8;
-    const len = rows.length;
-
-    // Template index under a given column, counted in primer coordinates:
-    // `i` is the primer position (negative to the 5' side, >= len to the 3').
-    const anchor = site.fivePrimeOnly
-      ? site.bottomStrand
-        ? site.end
-        : site.start
-      : site.threePrimeEnd;
-    const indexAt = (i) => {
-      if (!n) return null;
-      const stepsFromAnchor = site.fivePrimeOnly ? i : i - (len - 1);
-      const raw = anchor + (site.bottomStrand ? -stepsFromAnchor : stepsFromAnchor);
-      if (raw < 0 || raw >= n) {
-        if (!isCircular) return null;
-        return ((raw % n) + n) % n;
-      }
-      return raw;
-    };
-    // the base on the strand the primer anneals to
-    const partnerAt = (i) => {
-      const idx = indexAt(i);
-      if (idx === null) return null;
-      return (site.bottomStrand ? seq[idx] : complementOf(seq[idx])).toUpperCase();
-    };
-
+    const columns = H().alignmentColumns(site, primer, template, isCircular);
     const span = (text, cls) => h("span", { className: cls }, text);
-    const columns = [];
-    for (let i = -CONTEXT; i < len + CONTEXT; i++) {
-      const row = i >= 0 && i < len ? rows[i] : null;
-      columns.push({
-        i,
-        base: row ? row.base : null,
-        state: row ? row.state : "context",
-        partner: partnerAt(i),
-      });
-    }
 
     // A base that does not pair is lifted onto its own line above the primer,
     // the way a bench drawing steps a tail or a mismatch up off the duplex.
@@ -149,9 +110,9 @@
       { className: "ove-ph-line" },
       span("3′ ", "ove-ph-end"),
       columns.map((c) => {
-        const onSite = c.i >= 0 && c.i < len && c.state !== "tail";
+        const onSite = c.onSite && c.state !== "tail";
         const cls =
-          c.state === "mismatch"
+          c.state === "mismatch" || c.state === "skipped"
             ? "ove-ph-bad"
             : c.state === "match"
             ? "ove-ph-template"
@@ -174,8 +135,6 @@
     );
   }
 
-  const COMP = { A: "T", T: "A", G: "C", C: "G", N: "N", R: "Y", Y: "R", K: "M", M: "K", S: "S", W: "W", B: "V", V: "B", D: "H", H: "D" };
-  const complementOf = (b) => COMP[String(b || "").toUpperCase()] || b;
 
   // ------------------------------------------------------------------- view
   // { el, getBases, setBases, getSite, getSites, refresh, setTemplate }
