@@ -28,10 +28,16 @@
   // Defaults a newly opened sequence starts from. They are deliberately
   // permissive about tails and strict about the 3' end.
   const DEFAULT_PARAMS = {
-    // bases at the 3' end that must pair with the template before anything is
+    // how long the pairing stretch at the 3' end must be before anything is
     // called a binding site
     minMatch3Prime: 15,
-    // one mismatch, 5' of the protected 3' end, with matching bases either
+    // the terminal bases that must pair whatever else happens. A polymerase
+    // will not extend from an unpaired 3' terminus, but only the last few
+    // bases carry that weight. This used to be minMatch3Prime itself, which
+    // meant a single bulge or mismatch anywhere in a 25mer's 3' half threw
+    // the whole site away even with fifteen perfect bases downstream of it.
+    protect3Prime: 3,
+    // one mismatch within the pairing stretch, with matching bases either
     // side of it. Two neighbouring mismatches destabilise a duplex far more
     // than two separated ones, so "isolated" is the distinction worth making.
     allowIsolatedMismatch: true,
@@ -85,6 +91,12 @@
     const len = primer.length;
     const n = seq.length;
     const mismatches = [];
+    // 0 is a legitimate setting (forgive even the terminal base), so this
+    // cannot lean on ||
+    const protect3Prime =
+      params.protect3Prime == null
+        ? DEFAULT_PARAMS.protect3Prime
+        : params.protect3Prime;
     const map = new Array(len).fill(null);
     let indel = null;
     let lastMatch = -1;
@@ -104,9 +116,11 @@
         map[len - 1 - kp] = at.index;
         continue;
       }
-      // Inside the protected 3' end nothing is forgiven: a polymerase will
-      // not extend from an unpaired 3' terminus however good the rest looks.
-      if (kp < params.minMatch3Prime) return null;
+      // Inside the protected 3' terminus nothing is forgiven: a polymerase
+      // will not extend from an unpaired 3' end however good the rest looks.
+      // Further 5' a bulge or an isolated mismatch is survivable, and the
+      // length check at the end still demands minMatch3Prime of pairing.
+      if (kp < protect3Prime) return null;
 
       // A bulge, before calling this a mismatch. One or the other, once.
       //
@@ -286,9 +300,11 @@
     );
     out.sites = sites;
     if (!sites.length) {
+      const protect =
+        params.protect3Prime == null ? DEFAULT_PARAMS.protect3Prime : params.protect3Prime;
       out.reason = `no binding site: no ${params.minMatch3Prime}+ base stretch at this primer's 3′ end pairs with the template${
-        params.allowIsolatedMismatch ? " (one isolated mismatch allowed further 5′)" : ""
-      }`;
+        params.allowIsolatedMismatch ? " (one isolated mismatch allowed)" : ""
+      }${protect ? `, with its last ${protect} bases pairing exactly` : ""}`;
     }
     return out;
   }

@@ -206,6 +206,7 @@
 
     // -------------------------------------------------- parameters panel
     const min3 = numberInput(params.minMatch3Prime, { min: 6, max: 60, width: 64 });
+    const protect3 = numberInput(params.protect3Prime, { min: 0, max: 20, width: 64 });
     const isolated = checkbox(" Allow a single isolated mismatch", params.allowIsolatedMismatch);
     const minTm = numberInput(params.minTm, { min: 0, max: 90, width: 64 });
     const only5 = checkbox(" Also show sites that pair at the 5′ end only", params.show5PrimeOnly);
@@ -214,6 +215,8 @@
     function readParams() {
       params = {
         minMatch3Prime: Math.max(2, +min3.value || H().DEFAULT_PARAMS.minMatch3Prime),
+        // 0 is meaningful here, so an empty box falls back but a typed 0 stands
+        protect3Prime: Math.min(20, Math.max(0, Math.round(+protect3.value) || 0)),
         allowIsolatedMismatch: !!isolated.input.checked,
         minTm: Math.max(0, +minTm.value || 0),
         show5PrimeOnly: !!only5.input.checked,
@@ -223,11 +226,13 @@
       min5.disabled = !params.show5PrimeOnly;
       compute();
     }
-    [min3, minTm, min5].forEach((el) => el.addEventListener("change", readParams));
+    [min3, protect3, minTm, min5].forEach((el) => el.addEventListener("change", readParams));
     [isolated.input, only5.input].forEach((el) => el.addEventListener("change", readParams));
 
     function writeParams(next) {
       min3.value = next.minMatch3Prime;
+      protect3.value =
+        next.protect3Prime == null ? H().DEFAULT_PARAMS.protect3Prime : next.protect3Prime;
       isolated.input.checked = next.allowIsolatedMismatch;
       minTm.value = next.minTm;
       only5.input.checked = next.show5PrimeOnly;
@@ -245,7 +250,14 @@
         h("span", {}, "bases at the 3′ end must pair"),
         h("span", { className: "ove-cl-hint" }, "the end a polymerase extends from")
       ),
-      h("div", { className: "ove-ph-param-row" }, isolated.el, h("span", { className: "ove-cl-hint" }, "one mismatch 5′ of that, with pairing bases either side")),
+      h(
+        "div",
+        { className: "ove-ph-param-row" },
+        protect3,
+        h("span", {}, "of those at the very 3′ end must pair exactly"),
+        h("span", { className: "ove-cl-hint" }, "nothing is forgiven inside this")
+      ),
+      h("div", { className: "ove-ph-param-row" }, isolated.el, h("span", { className: "ove-cl-hint" }, "one mismatch outside that, with pairing bases either side")),
       h(
         "div",
         { className: "ove-ph-param-row" },

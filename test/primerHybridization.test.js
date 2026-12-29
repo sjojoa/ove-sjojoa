@@ -265,6 +265,51 @@ describe("primer hybridisation: reverse complement", () => {
   });
 });
 
+describe("the protected 3′ terminus is shorter than the match length", () => {
+  // A 30mer over a unique stretch, so the only question is what the walk
+  // forgives. Before protect3Prime was split out of minMatch3Prime, anything
+  // within 15 bases of the 3′ end threw the site away -- which on a primer
+  // this length is its whole middle.
+  const region = T.slice(100, 130);
+  const drop = (i) => region.slice(0, i) + region.slice(i + 1);
+  const swap = (i) => region.slice(0, i) + (region[i] === "A" ? "C" : "A") + region.slice(i + 1);
+
+  it("binds across a base missing from the middle", () => {
+    const s = findSites(T, drop(15), {}).sites[0];
+    assert.ok(s, "a single-base deletion mid-primer should still bind");
+    assert.strictEqual(s.tailLength, 0);
+    assert.strictEqual(s.indel.kind, "deletion");
+  });
+
+  it("binds across a mismatch in the middle", () => {
+    const s = findSites(T, swap(20), {}).sites[0];
+    assert.ok(s, "an isolated mismatch mid-primer should still bind");
+    assert.strictEqual(s.mismatchCount, 1);
+  });
+
+  it("still refuses a mismatch on the terminal bases", () => {
+    assert.strictEqual(findSites(T, swap(29), {}).sites.length, 0, "3′-terminal base");
+    assert.strictEqual(findSites(T, swap(28), {}).sites.length, 0, "one in from the end");
+  });
+
+  it("honours a protect3Prime of 0", () => {
+    // With nothing protected the terminal base has three readings -- a
+    // bulge either side of it and a plain mismatch -- and the sort puts the
+    // zero-mismatch one first. Which is why 3 is the default.
+    const r = findSites(T, swap(29), { params: params({ protect3Prime: 0 }) });
+    assert.ok(r.sites.length, "nothing protected means the terminal base is forgiven");
+    assert.ok(
+      r.sites.some((s) => s.mismatchCount === 1 && !s.indel),
+      "the plain mismatch should be among the readings offered"
+    );
+  });
+
+  it("honours a protect3Prime raised back to the old behaviour", () => {
+    const strict = params({ protect3Prime: 15 });
+    assert.strictEqual(findSites(T, drop(15), { params: strict }).sites.length, 0);
+  });
+});
+
 describe("a single-base bulge (#62)", () => {
   const region = "GTCACGCACAGGCGCGCCCTCCTG";
   const tpl = "TTACGGATACCTGTCCGCCTTT" + region + "ACTTCACGCAGGTTACCGGAT";
