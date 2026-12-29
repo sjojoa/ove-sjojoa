@@ -60,77 +60,127 @@
     });
   }
 
-  // The three-line alignment. Laid out in the primer's own 5'→3' order, so the
-  // template line always reads 3'→5' left to right — including for a primer on
-  // the bottom strand, which runs right-to-left on the map.
+  const COMP = { A: "T", T: "A", G: "C", C: "G", N: "N", R: "Y", Y: "R", K: "M", M: "K", S: "S", W: "W", B: "V", V: "B", D: "H", H: "D" };
+  const complementOf = (b) => COMP[String(b || "").toUpperCase()] || b;
+
+  // The duplex drawn the way it is drawn on a bench: both strands of the
+  // template running left to right in map order, and the primer in an arrow
+  // over the strand it anneals to — above for a top-strand primer, below for
+  // one on the bottom strand, pointing the way it extends.
   //
-  // The template is drawn under the 5' tail too, greyed: those bases are what
-  // the tail is sitting over and not pairing with, which is the whole point of
-  // telling a tail apart from a mismatch.
+  // Everything is laid out in template order rather than the primer's, so the
+  // sequence under the arrow reads the same here as it does on the map. Two
+  // things therefore sit outside the row of bases: an extra base in the primer,
+  // which has no template position of its own and is drawn in a box between
+  // its neighbours, and the unpaired bases at a 3' tip, which are drawn past
+  // the arrowhead because that is where they are — off the end of the duplex.
   function alignmentBlock(site, primer, template, isCircular) {
     const { h } = ui();
-    const columns = H().alignmentColumns(site, primer, template, isCircular);
-    const span = (text, cls) => h("span", { className: cls }, text);
+    const cols = H().alignmentColumns(site, primer, template, isCircular);
+    const seq = String(template || "").toUpperCase();
+    const pointsRight = !site.bottomStrand;
+    const ordered = site.bottomStrand ? cols.slice().reverse() : cols;
 
-    // A base that does not pair is lifted onto its own line above the primer,
-    // the way a bench drawing steps a tail or a mismatch up off the duplex.
-    // The eye then reads one straight run of paired bases, with the
-    // unpaired ones standing clear of it rather than hiding in the middle.
-    const isRaised = (c) =>
-      c.state === "tail" || c.state === "mismatch" || c.state === "insertion";
-    const hasRaised = columns.some(isRaised);
-    const raisedLine = hasRaised
+    // An inserted base holds no template position, so it comes out of the row
+    // and is remembered as sitting between the two columns it fell between.
+    const flow = [];
+    const inserts = [];
+    ordered.forEach((c) => {
+      if (c.state === "insertion") {
+        inserts.push({ at: flow.length, base: c.base });
+        return;
+      }
+      flow.push(c);
+    });
+
+    const isPrimer = (c) => c.onSite;
+    const inDuplex = (c) => c.onSite && c.state !== "overhang3";
+    const firstOf = (test) => flow.findIndex(test);
+    const lastOf = (test) => {
+      let at = -1;
+      flow.forEach((c, i) => {
+        if (test(c)) at = i;
+      });
+      return at;
+    };
+    const armStart = pointsRight ? firstOf(isPrimer) : lastOf(isPrimer);
+    const headAt = pointsRight ? lastOf(inDuplex) : firstOf(inDuplex);
+
+    const cell = (text, cls) =>
+      h("span", { className: `ove-ar-cell${cls ? ` ${cls}` : ""}` }, text == null ? " " : text);
+
+    // ------------------------------------------------------------ the arrow
+    const primerRow = h(
+      "div",
+      { className: "ove-ar-row ove-ar-primer" },
+      flow.map((c, i) => {
+        if (!isPrimer(c)) return cell(" ", "");
+        if (c.state === "overhang3") return cell(c.base, "ove-ar-loose");
+        const parts = ["ove-ar-body"];
+        if (i === armStart) parts.push(pointsRight ? "ove-ar-arm5" : "ove-ar-arm5-right");
+        if (c.state === "skipped") parts.push("ove-ar-gap");
+        if (c.state === "mismatch") parts.push("ove-ph-bad");
+        if (c.state === "tail") parts.push("ove-ar-tailcell");
+        const body = cell(c.state === "skipped" ? " " : c.base, parts.join(" "));
+        if (i !== headAt) return body;
+        return [body, h("span", { className: `ove-ar-point ove-ar-point-${pointsRight ? "r" : "l"}` })];
+      })
+    );
+
+    // bases with nowhere to sit: the extra base in a bulge, boxed between the
+    // two columns it interrupts
+    const looseRow = inserts.length
       ? h(
           "div",
-          { className: "ove-ph-line ove-ph-raised" },
-          span("   ", ""),
-          columns.map((c) => span(isRaised(c) ? c.base || " " : " ", isRaised(c) ? "ove-ph-bad" : "")),
-          span("   ", "")
+          { className: "ove-ar-row ove-ar-loose-row" },
+          inserts.map((ins) =>
+            h(
+              "span",
+              { className: "ove-ar-insert", style: { left: `calc(${ins.at}ch - 0.6ch)` } },
+              ins.base
+            )
+          )
         )
       : null;
-    const primerLine = h(
-      "div",
-      { className: "ove-ph-line" },
-      span("5′ ", "ove-ph-end"),
-      columns.map((c) =>
-        span(isRaised(c) ? " " : c.base || " ", c.state === "match" ? "ove-ph-good" : "")
-      ),
-      span(" 3′", "ove-ph-end")
-    );
-    const bars = h(
-      "div",
-      { className: "ove-ph-line ove-ph-bars" },
-      span("   ", ""),
-      columns.map((c) => span(c.state === "match" ? "|" : " ", ""))
-    );
-    // the stretch the primer actually sits on, shaded so the binding site is
-    // visible as a block rather than having to be read off the bars
-    const templateLine = h(
-      "div",
-      { className: "ove-ph-line" },
-      span("3′ ", "ove-ph-end"),
-      columns.map((c) => {
-        const onSite = c.onSite && c.state !== "tail";
-        const cls =
-          c.state === "mismatch" || c.state === "skipped"
-            ? "ove-ph-bad"
-            : c.state === "match"
-            ? "ove-ph-template"
-            : "ove-ph-context";
-        return span(c.partner || " ", onSite ? `${cls} ove-ph-paired` : cls);
-      }),
-      span(" 5′", "ove-ph-end")
-    );
+
+    // ------------------------------------------------------- the two strands
+    const strandRow = (bottom) =>
+      h(
+        "div",
+        { className: `ove-ar-row ove-ar-strand${bottom ? " ove-ar-bottom" : ""}` },
+        flow.map((c) => {
+          const top = c.templateIndex == null ? null : seq[c.templateIndex];
+          const base = top == null ? " " : bottom ? complementOf(top) : top;
+          // the strand this primer anneals to is the one worth reading
+          const anneals = bottom !== site.bottomStrand;
+          const cls =
+            !c.onSite || c.state === "tail"
+              ? "ove-ph-context"
+              : c.state === "skipped" && anneals
+              ? "ove-ph-bad"
+              : anneals
+              ? "ove-ph-template"
+              : "ove-ph-context";
+          return cell(base, cls);
+        })
+      );
 
     const strandNote = site.bottomStrand
-      ? `template ${oneBased(site.end)} → ${oneBased(site.start)} · bottom-strand primer, so it reads right-to-left on the map`
+      ? `template ${oneBased(site.end)} → ${oneBased(site.start)} · the primer anneals to the top strand and extends leftwards on the map`
       : `template ${oneBased(site.start)} → ${oneBased(site.end)} · top strand`;
+
+    const stack = site.bottomStrand
+      ? [strandRow(false), strandRow(true), primerRow, looseRow]
+      : [looseRow, primerRow, strandRow(false), strandRow(true)];
 
     return h(
       "div",
       { className: "ove-ph-align" },
-      h("div", { className: "ove-ph-alignscroll" }, raisedLine,
-      primerLine, bars, templateLine),
+      h(
+        "div",
+        { className: "ove-ph-alignscroll ove-ar-grid" },
+        stack
+      ),
       h("div", { className: "ove-ph-strandnote" }, strandNote)
     );
   }
@@ -165,7 +215,6 @@
 
     // -------------------------------------------------- parameters panel
     const min3 = numberInput(params.minMatch3Prime, { min: 6, max: 60, width: 64 });
-    const protect3 = numberInput(params.protect3Prime, { min: 0, max: 20, width: 64 });
     const isolated = checkbox(" Allow a single isolated mismatch", params.allowIsolatedMismatch);
     const minTm = numberInput(params.minTm, { min: 0, max: 90, width: 64 });
     const only5 = checkbox(" Also show sites that pair at the 5′ end only", params.show5PrimeOnly);
@@ -174,8 +223,6 @@
     function readParams() {
       params = {
         minMatch3Prime: Math.max(2, +min3.value || H().DEFAULT_PARAMS.minMatch3Prime),
-        // 0 is meaningful here, so an empty box falls back but a typed 0 stands
-        protect3Prime: Math.min(20, Math.max(0, Math.round(+protect3.value) || 0)),
         allowIsolatedMismatch: !!isolated.input.checked,
         minTm: Math.max(0, +minTm.value || 0),
         show5PrimeOnly: !!only5.input.checked,
@@ -185,13 +232,11 @@
       min5.disabled = !params.show5PrimeOnly;
       compute();
     }
-    [min3, protect3, minTm, min5].forEach((el) => el.addEventListener("change", readParams));
+    [min3, minTm, min5].forEach((el) => el.addEventListener("change", readParams));
     [isolated.input, only5.input].forEach((el) => el.addEventListener("change", readParams));
 
     function writeParams(next) {
       min3.value = next.minMatch3Prime;
-      protect3.value =
-        next.protect3Prime == null ? H().DEFAULT_PARAMS.protect3Prime : next.protect3Prime;
       isolated.input.checked = next.allowIsolatedMismatch;
       minTm.value = next.minTm;
       only5.input.checked = next.show5PrimeOnly;
@@ -209,14 +254,7 @@
         h("span", {}, "bases at the 3′ end must pair"),
         h("span", { className: "ove-cl-hint" }, "the end a polymerase extends from")
       ),
-      h(
-        "div",
-        { className: "ove-ph-param-row" },
-        protect3,
-        h("span", {}, "of those at the very 3′ end must pair exactly"),
-        h("span", { className: "ove-cl-hint" }, "nothing is forgiven inside this")
-      ),
-      h("div", { className: "ove-ph-param-row" }, isolated.el, h("span", { className: "ove-cl-hint" }, "one mismatch outside that, with pairing bases either side")),
+      h("div", { className: "ove-ph-param-row" }, isolated.el, h("span", { className: "ove-cl-hint" }, "one mismatch inside that stretch, with pairing bases either side")),
       h(
         "div",
         { className: "ove-ph-param-row" },
@@ -314,10 +352,17 @@
           `Tm ${Number.isFinite(site.tm) ? site.tm.toFixed(1) : "–"} °C` +
             (site.mismatchCount || site.indel
               ? " (as if perfectly paired)"
-              : site.tailLength
+              : site.tailLength || site.overhang3Length
               ? " (paired stretch)"
               : "")
         );
+        // the end a polymerase extends from is not pairing: say so plainly,
+        // because whether it still primes is a question about the enzyme
+        if (site.overhang3Length) {
+          chips.push(
+            `${site.overhang3Length} nt unpaired at the 3′ end — needs a proofreading polymerase`
+          );
+        }
         // on a 5'-anchored site the unpaired stretch hangs off the 3' end,
         // which is the end that matters: say which end it is
         if (site.tailLength) {
@@ -424,6 +469,7 @@
           `${oneBased(site.start)} .. ${oneBased(site.end)} · ` +
             `${site.bottomStrand ? "bottom" : "top"} strand · ` +
             `${site.annealLength} nt pairing` +
+            (site.overhang3Length ? ` · ${site.overhang3Length} nt unpaired at the 3′ end` : "") +
             (site.mismatchCount ? ` · ${site.mismatchCount} mismatch${site.mismatchCount > 1 ? "es" : ""}` : "") +
             (site.indel
               ? site.indel.kind === "insertion"

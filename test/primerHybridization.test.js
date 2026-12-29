@@ -104,12 +104,20 @@ describe("primer hybridisation: finding binding sites", () => {
     assert.strictEqual(r.sites[0].annealLength, 22);
   });
 
-  it("rejects a site whose 3' terminal bases do not pair", () => {
+  it("reports a site whose 3' terminal bases do not pair, as an overhang", () => {
     const bases = T.slice(40, 65).split("");
     bases[bases.length - 2] = bases[bases.length - 2] === "A" ? "C" : "A";
     const r = findSites(T, bases.join(""), {});
-    assert.deepStrictEqual(r.sites, []);
-    assert.ok(/no binding site/.test(r.reason));
+    // whether a polymerase chews this back and extends is the enzyme's
+    // business, so the site is shown with the dangling bases marked rather
+    // than thrown away
+    const s = r.sites[0];
+    assert.ok(s, "an unpaired 3' tip should not hide the duplex behind it");
+    // the swapped base is one in from the end, so the duplex starts two in
+    assert.strictEqual(s.overhang3Length, 2);
+    assert.strictEqual(s.overhang3Seq, bases.slice(-2).join(""));
+    assert.strictEqual(s.mismatchCount, 0, "a dangling tip is not a mismatch");
+    assert.strictEqual(s.annealLength, 23);
   });
 
   it("will not call two adjacent mismatches isolated", () => {
@@ -266,11 +274,11 @@ describe("primer hybridisation: reverse complement", () => {
   });
 });
 
-describe("the protected 3′ terminus is shorter than the match length", () => {
+describe("what the walk forgives away from the 3\u2032 tip", () => {
   // A 30mer over a unique stretch, so the only question is what the walk
-  // forgives. Before protect3Prime was split out of minMatch3Prime, anything
-  // within 15 bases of the 3′ end threw the site away -- which on a primer
-  // this length is its whole middle.
+  // forgives. minMatch3Prime is a required pairing length, not a zone of
+  // perfection: a bulge or a mismatch in the primer's middle used to throw
+  // the whole site away even with fifteen perfect bases below it.
   const region = T.slice(100, 130);
   const drop = (i) => region.slice(0, i) + region.slice(i + 1);
   const swap = (i) => region.slice(0, i) + (region[i] === "A" ? "C" : "A") + region.slice(i + 1);
@@ -288,26 +296,45 @@ describe("the protected 3′ terminus is shorter than the match length", () => {
     assert.strictEqual(s.mismatchCount, 1);
   });
 
-  it("still refuses a mismatch on the terminal bases", () => {
-    assert.strictEqual(findSites(T, swap(29), {}).sites.length, 0, "3′-terminal base");
-    assert.strictEqual(findSites(T, swap(28), {}).sites.length, 0, "one in from the end");
+  it("calls an unpaired base at the very 3\u2032 end an overhang, not a mismatch", () => {
+    const s = findSites(T, swap(29), {}).sites[0];
+    assert.ok(s, "the duplex 5\u2032 of the dangling base is still real");
+    assert.strictEqual(s.overhang3Length, 1);
+    assert.strictEqual(s.mismatchCount, 0);
+    assert.strictEqual(s.indel, null);
+    assert.strictEqual(s.annealLength, 29);
   });
 
-  it("honours a protect3Prime of 0", () => {
-    // With nothing protected the terminal base has three readings -- a
-    // bulge either side of it and a plain mismatch -- and the sort puts the
-    // zero-mismatch one first. Which is why 3 is the default.
-    const r = findSites(T, swap(29), { params: params({ protect3Prime: 0 }) });
-    assert.ok(r.sites.length, "nothing protected means the terminal base is forgiven");
-    assert.ok(
-      r.sites.some((s) => s.mismatchCount === 1 && !s.indel),
-      "the plain mismatch should be among the readings offered"
+  it("lifts the whole tip when the defect is a few bases in", () => {
+    // a mismatch three from the end takes the two pairing bases 3' of it
+    // with it: the duplex ends where the trouble starts
+    const s = findSites(T, swap(27), {}).sites[0];
+    assert.ok(s);
+    assert.strictEqual(s.overhang3Length, 3);
+    assert.strictEqual(s.mismatchCount, 0);
+    assert.strictEqual(s.annealLength, 27);
+  });
+
+  it("gives up once the 3\u2032 end dangles too far to be worth showing", () => {
+    // eight bases of nonsense on the end: past any proofreading rescue
+    const r = findSites(T, region + "GGGGGGGG", {});
+    assert.strictEqual(r.sites.length, 0);
+    assert.ok(/no binding site/.test(r.reason));
+  });
+
+  it("will not take a bulge and a dangling tip in the same reading", () => {
+    // the dangling bases would buy the register the bulge pays back, which
+    // is one duplex slid along rather than two defects
+    const r = findSites(T, drop(15) + "GG", {});
+    r.sites.forEach((s) =>
+      assert.ok(!(s.overhang3Length && s.indel), "overhang and bulge together")
     );
   });
 
-  it("honours a protect3Prime raised back to the old behaviour", () => {
-    const strict = params({ protect3Prime: 15 });
-    assert.strictEqual(findSites(T, drop(15), { params: strict }).sites.length, 0);
+  it("reports one reading of a place, not every alignment of it", () => {
+    // a clean primer has exactly one answer, however many ways a bulge could
+    // be slid through it
+    assert.strictEqual(findSites(T, region, {}).sites.length, 1);
   });
 });
 

@@ -25,18 +25,21 @@
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (typeof root !== "undefined" && root.document) root.ovePrimerHybridization = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function (search, dna) {
+  // How many bases may hang unpaired off the primer's 3' terminus before the
+  // site stops being worth showing. Not a parameter: whether a polymerase
+  // will use such a site is a question about the enzyme, not the sequence --
+  // a proofreading one (Q5, Phusion, Pfu) will chew the overhang back with
+  // its 3'→5' exonuclease and extend, while Taq will not. So the site is
+  // reported with the overhang drawn unpaired, and the judgement is left to
+  // whoever is running the reaction.
+  const MAX_UNPAIRED_3PRIME = 5;
+
   // Defaults a newly opened sequence starts from. They are deliberately
   // permissive about tails and strict about the 3' end.
   const DEFAULT_PARAMS = {
     // how long the pairing stretch at the 3' end must be before anything is
     // called a binding site
     minMatch3Prime: 15,
-    // the terminal bases that must pair whatever else happens. A polymerase
-    // will not extend from an unpaired 3' terminus, but only the last few
-    // bases carry that weight. This used to be minMatch3Prime itself, which
-    // meant a single bulge or mismatch anywhere in a 25mer's 3' half threw
-    // the whole site away even with fifteen perfect bases downstream of it.
-    protect3Prime: 3,
     // one mismatch within the pairing stretch, with matching bases either
     // side of it. Two neighbouring mismatches destabilise a duplex far more
     // than two separated ones, so "isolated" is the distinction worth making.
@@ -91,15 +94,11 @@
     const len = primer.length;
     const n = seq.length;
     const mismatches = [];
-    // 0 is a legitimate setting (forgive even the terminal base), so this
-    // cannot lean on ||
-    const protect3Prime =
-      params.protect3Prime == null
-        ? DEFAULT_PARAMS.protect3Prime
-        : params.protect3Prime;
     const map = new Array(len).fill(null);
     let indel = null;
     let lastMatch = -1;
+    // bases hanging unpaired off the 3' terminus, before the duplex starts
+    let overhang3 = 0;
     let kp = 0;
     let kt = 0;
     const baseAt = (steps) => {
@@ -116,11 +115,23 @@
         map[len - 1 - kp] = at.index;
         continue;
       }
-      // Inside the protected 3' terminus nothing is forgiven: a polymerase
-      // will not extend from an unpaired 3' end however good the rest looks.
-      // Further 5' a bulge or an isolated mismatch is survivable, and the
-      // length check at the end still demands minMatch3Prime of pairing.
-      if (kp < protect3Prime) return null;
+      // A base this close to the 3' terminus that does not pair is not a
+      // flaw inside a duplex -- the duplex simply starts further in. Lift
+      // everything from the tip up to here off the template and carry on,
+      // rather than calling it a mismatch or throwing the site away.
+      // Whether a polymerase chews the overhang back and extends is a
+      // question about the enzyme, so the site is shown either way.
+      if (kp < MAX_UNPAIRED_3PRIME) {
+        overhang3 = kp + 1;
+        for (let j = 0; j < overhang3; j++) map[len - 1 - j] = null;
+        lastMatch = -1;
+        continue;
+      }
+
+      // An unpaired 3' tip and a second defect in the same reading is almost
+      // always one duplex slid along: the dangling bases buy the register
+      // that the bulge or mismatch then pays back. One claim at a time.
+      if (overhang3) break;
 
       // A bulge, before calling this a mismatch. One or the other, once.
       //
@@ -138,6 +149,11 @@
         }
         return run;
       };
+      // An unpaired 3' tip and a bulge in the same reading is almost always
+      // the same duplex slid along rather than a second defect: the dangling
+      // bases buy the register the bulge then pays back. One claim at a time.
+      if (overhang3) break;
+
       if (params.allowSingleIndel !== false && !indel) {
         const nextPrimer = kp + 1 < len ? primer[len - 1 - (kp + 1)] : null;
         const nextTemplate = baseAt(kt + 1);
@@ -178,18 +194,22 @@
       map[len - 1 - kp] = at.index;
     }
     // The annealing region has to end on a pairing base at both ends; a
-    // mismatch at its 5' edge is just the first base of the tail.
-    const L = lastMatch + 1;
+    // mismatch at its 5' edge is just the first base of the tail. `footprint`
+    // is how much of the primer sits on the template, overhang included;
+    // `L` is how much of it is actually paired.
+    const footprint = lastMatch + 1;
+    const L = footprint - overhang3;
     if (L < params.minMatch3Prime || L < 2) return null;
-    const kept = mismatches.filter((m) => len - 1 - m.primerIndex < L);
+    const kept = mismatches.filter((m) => len - 1 - m.primerIndex < footprint);
 
-    const annealSeq = primer.slice(len - L);
+    const annealStart = len - footprint;
+    const annealSeq = primer.slice(annealStart, len - overhang3);
     // the bulged base pairs with nothing, so it contributes no stacking
-    const inAnneal = indel && len - 1 - indel.primerIndex < L ? indel : null;
+    const inAnneal = indel && len - 1 - indel.primerIndex < footprint ? indel : null;
     const pairedSeq =
       inAnneal && inAnneal.kind === "insertion"
-        ? annealSeq.slice(0, inAnneal.primerIndex - (len - L)) +
-          annealSeq.slice(inAnneal.primerIndex - (len - L) + 1)
+        ? annealSeq.slice(0, inAnneal.primerIndex - annealStart) +
+          annealSeq.slice(inAnneal.primerIndex - annealStart + 1)
         : annealSeq;
     const tm = tmOf(pairedSeq);
     if (Number.isFinite(tm) && tm < params.minTm) return null;
@@ -197,7 +217,7 @@
     // the template covers one base fewer than the primer across an insertion,
     // and one more across a deletion
     const templateSpan =
-      L + (inAnneal ? (inAnneal.kind === "insertion" ? -1 : 1) : 0);
+      footprint + (inAnneal ? (inAnneal.kind === "insertion" ? -1 : 1) : 0);
     const end3 = anchor;
     const other = bottomStrand ? anchor + templateSpan - 1 : anchor - templateSpan + 1;
     const wrapped = ((other % n) + n) % n;
@@ -208,8 +228,12 @@
       threePrimeEnd: end3,
       annealLength: L,
       annealSeq: annealSeq.toUpperCase(),
-      tail: primer.slice(0, len - L).toUpperCase(),
-      tailLength: len - L,
+      tail: primer.slice(0, annealStart).toUpperCase(),
+      tailLength: annealStart,
+      // unpaired bases at the 3' tip: no polymerase without proofreading will
+      // extend from them, but the duplex 5' of them is real
+      overhang3Length: overhang3,
+      overhang3Seq: overhang3 ? primer.slice(len - overhang3).toUpperCase() : "",
       mismatches: kept,
       mismatchCount: kept.length,
       indel: inAnneal,
@@ -276,7 +300,7 @@
       });
     }
 
-    const sites = [];
+    let sites = [];
     for (let anchor = 0; anchor < seq.length; anchor++) {
       const top = growFrom3Prime(seq, primer, anchor, false, params, isCircular);
       if (top) sites.push(top);
@@ -293,18 +317,46 @@
     sites.sort(
       (a, b) =>
         (a.fivePrimeOnly ? 1 : 0) - (b.fivePrimeOnly ? 1 : 0) ||
+        // Fewest things wrong with it first. A bulge counts: without the old
+        // 3'-protection rule there is nothing else stopping a bulged reading
+        // of a perfectly good primer from tying with the clean one, and any
+        // two sequences can be made to agree for one more base by sliding
+        // one of them along.
+        (a.overhang3Length || 0) + a.mismatchCount + (a.indel ? 1 : 0) -
+          ((b.overhang3Length || 0) + b.mismatchCount + (b.indel ? 1 : 0)) ||
         a.mismatchCount - b.mismatchCount ||
         b.annealLength - a.annealLength ||
         a.start - b.start ||
         (a.bottomStrand ? 1 : 0) - (b.bottomStrand ? 1 : 0)
     );
-    out.sites = sites;
+    // One place the primer binds, not several readings of it. A bulge or an
+    // unpaired 3' tip buys an alternative alignment over almost the same
+    // bases -- especially in a homopolymer run, where sliding the duplex one
+    // base along costs nothing -- and the best reading of a place is the only
+    // one worth showing. Two real binding sites do not overlap.
+    const covered = [];
+    const spanOf = (s) => {
+      const out2 = new Set();
+      for (let i = s.start; ; i = (i + 1) % seq.length) {
+        out2.add(i);
+        if (i === s.end) break;
+      }
+      return out2;
+    };
+    out.sites = sites.filter((s) => {
+      const span = spanOf(s);
+      const clash = covered.some(
+        (c) => c.bottomStrand === s.bottomStrand && [...span].some((i) => c.span.has(i))
+      );
+      if (clash) return false;
+      covered.push({ bottomStrand: s.bottomStrand, span });
+      return true;
+    });
+    sites = out.sites;
     if (!sites.length) {
-      const protect =
-        params.protect3Prime == null ? DEFAULT_PARAMS.protect3Prime : params.protect3Prime;
       out.reason = `no binding site: no ${params.minMatch3Prime}+ base stretch at this primer's 3′ end pairs with the template${
         params.allowIsolatedMismatch ? " (one isolated mismatch allowed)" : ""
-      }${protect ? `, with its last ${protect} bases pairing exactly` : ""}`;
+      }, counting from at most ${MAX_UNPAIRED_3PRIME} unpaired bases in from the 3′ tip`;
     }
     return out;
   }
@@ -318,11 +370,17 @@
     const len = primer.length;
     const n = seq.length;
     const mm = new Set(site.mismatches.map((m) => m.primerIndex));
+    // bases dangling off the 3' tip sit on the template but pair with nothing
+    const over3 = site.overhang3Length || 0;
+    const footprint = site.annealLength + over3;
     const out = [];
     for (let i = 0; i < len; i++) {
       // k counts 5'-ward from the 3' end for a 3'-anchored site; a 5'-only
       // site is anchored the other way round
-      const inAnneal = site.fivePrimeOnly ? i < site.annealLength : i >= len - site.annealLength;
+      const isOverhang3 = !site.fivePrimeOnly && over3 > 0 && i >= len - over3;
+      const inAnneal = site.fivePrimeOnly
+        ? i < site.annealLength
+        : i >= len - footprint && !isOverhang3;
       let templateIndex = null;
       if (inAnneal && n && site.map) {
         // the walk recorded which template base each primer base met, which
@@ -344,7 +402,9 @@
           : (site.bottomStrand ? seq[templateIndex] : comp(seq[templateIndex])).toUpperCase();
       out.push({
         base: primer[i].toUpperCase(),
-        state: !inAnneal
+        state: isOverhang3
+          ? "overhang3"
+          : !inAnneal
           ? "tail"
           : site.indel && site.indel.kind === "insertion" && site.indel.primerIndex === i
             ? "insertion"
@@ -441,6 +501,8 @@
       `${site.annealLength} nt annealing`,
     ];
     if (site.tailLength) bits.push(`${site.tailLength} nt ${site.fivePrimeOnly ? "3′" : "5′"} tail`);
+    if (site.overhang3Length)
+      bits.push(`${site.overhang3Length} nt unpaired at the 3′ end`);
     if (site.mismatchCount)
       bits.push(
         `${site.mismatchCount} mismatch${site.mismatchCount > 1 ? "es" : ""} (${site.mismatches
