@@ -146,11 +146,17 @@
     at(xLeft, y2);
     if (!headRight) at(xLeft - TAPER, yMid);
     const outline = `M ${pts.map(([x, yy]) => `${x.toFixed(2)} ${yy.toFixed(3)}`).join(" L ")} Z`;
-    // A short tick off the roof at each insertion, marking which join of the
-    // primer the extra base belongs to -- the chimney shows that there is one,
-    // the tick shows where it goes.
+    // A short tick rising from the floor at each insertion, marking which join
+    // of the primer the extra base belongs to: the chimney says there is one,
+    // the tick says where it goes. It rises from the template-facing edge
+    // because the join it points at is a join in the template, and it sits on
+    // the boundary between two character cells, so it never crosses a letter.
+    const TICK = 0.35;
     const ticks = insertAt
-      .map((i) => `M ${i.toFixed(2)} ${LOW_TOP.toFixed(3)} L ${i.toFixed(2)} ${(LOW_TOP + 0.26).toFixed(3)}`)
+      .map(
+        (i) =>
+          `M ${i.toFixed(2)} ${LOW_BOT.toFixed(3)} L ${i.toFixed(2)} ${(LOW_BOT - TICK).toFixed(3)}`
+      )
       .join(" ");
     return ticks ? `${outline} ${ticks}` : outline;
   }
