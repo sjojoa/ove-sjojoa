@@ -15,6 +15,7 @@
     { key: "split", label: "Split", icon: "column-layout" },
     { key: "features", label: "Features", icon: "layers" },
     { key: "primers", label: "Primers", icon: "flow-review" },
+    { key: "cutsites", label: "Restriction sites", icon: "cut" },
     { key: "history", label: "History", icon: "history" },
   ];
 
@@ -26,6 +27,10 @@
     { key: "cutsites", label: "Restriction sites" },
     { key: "orfs", label: "ORFs" },
   ];
+
+  // nav items that are a tab of the Properties panel rather than a panel of
+  // their own. The ids are the editor's own propertiesList ids.
+  const PROPERTIES_TABS = ["features", "primers", "cutsites"];
 
   let el = null;
   let navHost = null;
@@ -64,7 +69,7 @@
       map[1].active = true;
     }
     if (key === "sequence") return [[panel("sequence", "Sequence Map", true), ...keep]];
-    if (key === "features" || key === "primers") {
+    if (PROPERTIES_TABS.indexOf(key) !== -1) {
       return [[panel("properties", "Properties", true), ...keep]];
     }
     if (key === "split") {
@@ -89,7 +94,9 @@
       } catch (e) {
         /* fall back to features */
       }
-      return tab === "primers" ? "primers" : "features";
+      // the panel's other tabs (general, genbank, ...) are reachable inside
+      // the panel and have no nav item, so nothing is highlighted for them
+      return PROPERTIES_TABS.indexOf(tab) !== -1 ? tab : null;
     }
     if (ids.length === 1 && has(ids[0], "sequence")) return "sequence";
     if (ids.length === 1 && has(ids[0], "circular")) return "vector";
@@ -104,7 +111,7 @@
     const ed = activeEditor();
     if (!ed) return;
     const next = { panelsShown: columnsFor(key, panelsOf(ed)) };
-    if (key === "features" || key === "primers") next.propertiesTool = { tabId: key };
+    if (PROPERTIES_TABS.indexOf(key) !== -1) next.propertiesTool = { tabId: key };
     ed.updateEditor(next);
     refresh();
   }

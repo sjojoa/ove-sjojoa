@@ -1,0 +1,123 @@
+/* The editor's own toolbar, restyled (#61).
+ *
+ * The editor already renders the menu bar and every tool in this row; the
+ * mockup's version is the same row with room to breathe and a label under
+ * each icon. So none of this is new chrome -- it is CSS over what is already
+ * there, which is why there is no fork change and no second toolbar to keep
+ * in step with the first.
+ *
+ * The labels are set from the tool's own container class rather than added to
+ * the DOM, so a tool added or dropped from ToolBarProps.toolList needs nothing
+ * here beyond its name.
+ */
+
+.veToolbar-outer {
+  background: #fbfcfd;
+  border-bottom: 1px solid rgba(16, 22, 26, 0.12);
+}
+.bp3-dark .veToolbar-outer {
+  background: #272d33;
+  border-bottom-color: rgba(255, 255, 255, 0.13);
+}
+
+/* ---------------------------------------------------------- the menu row */
+.veMenuBarContainer {
+  padding: 2px 6px 0;
+  border-bottom: 1px solid rgba(16, 22, 26, 0.08);
+}
+.bp3-dark .veMenuBarContainer {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+.tg-menu-bar-item {
+  font-size: 13px;
+  border-radius: 6px;
+}
+
+/* ------------------------------------------------------------ the tools */
+.veTools-displayMenuBarAboveTools {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 6px 8px 5px;
+  flex-wrap: wrap;
+}
+/* the editor separates groups with an empty spacer div; a hairline reads as
+   a group break where a gap of nothing does not */
+.veToolbarSpacer {
+  width: 1px;
+  min-width: 1px;
+  align-self: center;
+  height: 26px;
+  margin: 0 5px;
+  background: rgba(16, 22, 26, 0.12);
+}
+.bp3-dark .veToolbarSpacer {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.veToolbarItemOuter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 3px 7px 2px;
+  border-radius: 7px;
+  min-width: 52px;
+}
+.veToolbarItemOuter:hover:not(.disabled) {
+  background: rgba(16, 22, 26, 0.06);
+}
+.bp3-dark .veToolbarItemOuter:hover:not(.disabled) {
+  background: rgba(255, 255, 255, 0.08);
+}
+.veToolbarItemOuter.disabled {
+  opacity: 0.4;
+}
+/* the button is only the icon now: the label below it is this element's own */
+.veToolbarItemOuter .bp3-button.bp3-minimal {
+  padding: 2px 4px;
+  min-height: 0;
+  background: none !important;
+}
+.veToolbarItemOuter .bp3-icon {
+  color: #404854;
+}
+.bp3-dark .veToolbarItemOuter .bp3-icon {
+  color: #d3d8de;
+}
+/* a tool that is currently on keeps the editor's own active colour */
+.veToolbarItemOuter .bp3-button.bp3-active .bp3-icon {
+  color: #1668c1;
+}
+.bp3-dark .veToolbarItemOuter .bp3-button.bp3-active .bp3-icon {
+  color: #8abbff;
+}
+
+.veToolbarItemOuter::after {
+  font-size: 10.5px;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  color: #5f6b7c;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.bp3-dark .veToolbarItemOuter::after {
+  color: #abb3bf;
+}
+/* Named for what each tool does in this app, not for the mockup's own list:
+   a label that disagrees with the button is worse than no label. */
+.ve-tool-container-saveTool::after { content: "Save"; }
+.ve-tool-container-downloadTool::after { content: "Export"; }
+.ve-tool-container-importTool::after { content: "Import"; }
+.ve-tool-container-undoTool::after { content: "Undo"; }
+.ve-tool-container-redoTool::after { content: "Redo"; }
+.ve-tool-container-cutsiteTool::after { content: "Cut sites"; }
+.ve-tool-container-featureTool::after { content: "Features"; }
+.ve-tool-container-alignmentTool::after { content: "Align"; }
+.ve-tool-container-versionHistoryTool::after { content: "History"; }
+.ve-tool-container-orfTool::after { content: "ORFs"; }
+.ve-tool-container-editTool::after { content: "Edit"; }
+.ve-tool-container-findTool::after { content: "Find"; }
+.ve-tool-container-visibilityTool::after { content: "View"; }
+/* a tool with no label here still gets its icon and its spacing, so adding
+   one to toolList does not leave a hole */
