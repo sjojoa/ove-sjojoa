@@ -23,6 +23,14 @@
     document.body.insertBefore(strip, document.body.firstChild);
     document.body.insertBefore(docsHolder, strip.nextSibling);
 
+    const newBtn = document.createElement("button");
+    newBtn.id = "ove-newtab";
+    newBtn.title = "New sequence";
+    newBtn.textContent = "+";
+    // the same empty scratch sequence a window opened with no file starts on
+    newBtn.addEventListener("click", () => addDoc({ seqJson: { circular: true } }));
+    strip.appendChild(newBtn);
+
     // the dark-mode button lived in the top-right of the page; park it in the strip
     const darkBtn = document.querySelector(".darkModeBtn");
     if (darkBtn) {
@@ -45,11 +53,16 @@
   function renderStrip() {
     [...strip.querySelectorAll(".ove-tab")].forEach((el) => el.remove());
     const darkBtn = strip.querySelector(".darkModeBtn");
+    const newBtn = strip.querySelector("#ove-newtab");
     docs.forEach((doc) => {
       const tab = document.createElement("div");
       tab.className = "ove-tab" + (doc.id === activeId ? " ove-tab-active" : "");
       tab.title = doc.filePath || doc.name;
       tab.dataset.id = doc.id;
+
+      const icon = document.createElement("span");
+      icon.className = "bp3-icon-standard bp3-icon-document ove-tab-icon";
+      tab.appendChild(icon);
 
       const label = document.createElement("span");
       label.className = "ove-tab-name";
@@ -82,7 +95,7 @@
         e.preventDefault();
         window.api.send("ove_tabContextMenu", { docId: doc.id, payload: serialize(doc) });
       });
-      strip.insertBefore(tab, darkBtn || null);
+      strip.insertBefore(tab, newBtn || darkBtn || null);
     });
   }
 
