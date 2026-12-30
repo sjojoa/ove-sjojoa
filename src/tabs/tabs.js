@@ -34,6 +34,11 @@
     dragHint.id = "ove-drag-hint";
     dragHint.textContent = "Release to open in a new window";
     document.body.appendChild(dragHint);
+
+    // The left navigation sits beside the editor and reads its panel layout,
+    // so it is built with the rest of the chrome and refreshed whenever the
+    // tab in front changes (#61).
+    if (window.oveSidebar) window.oveSidebar.build();
   }
 
   // ---------------------------------------------------------------- render
@@ -93,6 +98,7 @@
     docs.forEach((d) => d.container.classList.toggle("ove-doc-active", d.id === id));
     window.oveSetWindowTitle(doc.name);
     renderStrip();
+    if (window.oveSidebar) window.oveSidebar.refresh();
     scheduleMount();
   }
 
@@ -151,6 +157,9 @@
       if (window.oveCloning) window.oveCloning.setEditor(doc.editor);
       restoreScroll(doc);
       applySavedEnzymes(doc);
+      // the nav reads the editor's panel layout, which only exists once the
+      // editor is mounted
+      if (window.oveSidebar) window.oveSidebar.refresh();
     }, 0);
   }
 

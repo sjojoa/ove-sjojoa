@@ -84,6 +84,10 @@ body.ove-has-tabs {
   right: 0;
   bottom: 0;
 }
+/* the editor gives up the width the nav takes */
+body.ove-has-sidebar #ove-docs {
+  left: var(--ove-nav-w);
+}
 .ove-doc {
   position: absolute;
   inset: 0;
@@ -161,4 +165,104 @@ body.ove-has-tabs .veVersionHistoryViewContainer > .veVersionHistoryView {
 }
 .ove-tab-dirty:hover .ove-tab-close::before {
   content: none;
+}
+
+/* --- the left navigation (#61) -----------------------------------------
+   Our own DOM beside the editor: picking an item rearranges the editor's
+   columns through its API. The widths live here and in #ove-docs, so the
+   two are kept on one custom property. */
+body.ove-has-sidebar {
+  --ove-nav-w: 188px;
+}
+#ove-sidebar {
+  position: fixed;
+  top: 32px;
+  left: 0;
+  bottom: 0;
+  width: var(--ove-nav-w);
+  box-sizing: border-box;
+  padding: 10px 10px 14px;
+  background: #f6f8fa;
+  border-right: 1px solid rgba(16, 22, 26, 0.15);
+  overflow-y: auto;
+  z-index: 5000;
+}
+.bp3-dark #ove-sidebar {
+  background: #2b3137;
+  border-right-color: rgba(255, 255, 255, 0.15);
+}
+.ove-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ove-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  font-size: 13px;
+  color: #1c2127;
+  text-align: left;
+  cursor: pointer;
+}
+.ove-nav-item:hover:not(:disabled) {
+  background: rgba(16, 22, 26, 0.07);
+}
+.ove-nav-item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ove-nav-item .bp3-icon-standard {
+  color: #5f6b7c;
+}
+/* the item whose layout is on screen, not merely the one last clicked */
+.ove-nav-active,
+.ove-nav-active:hover:not(:disabled) {
+  background: #e3eefb;
+  color: #1668c1;
+  font-weight: 600;
+}
+.ove-nav-active .bp3-icon-standard {
+  color: #1668c1;
+}
+.bp3-dark .ove-nav-item {
+  color: #f6f7f9;
+}
+.bp3-dark .ove-nav-item:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+}
+.bp3-dark .ove-nav-active,
+.bp3-dark .ove-nav-active:hover:not(:disabled) {
+  background: rgba(45, 114, 210, 0.25);
+  color: #8abbff;
+}
+.bp3-dark .ove-nav-active .bp3-icon-standard {
+  color: #8abbff;
+}
+.ove-nav-head {
+  margin: 16px 0 6px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: #5f6b7c;
+}
+.bp3-dark .ove-nav-head {
+  color: #abb3bf;
+}
+.ove-nav-layers {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0 10px;
+}
+.ove-nav-layer.bp3-control {
+  margin: 0;
+  padding: 3px 0 3px 26px;
+  font-size: 12.5px;
 }
