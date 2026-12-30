@@ -8,7 +8,11 @@
 // pairing that actually gets used, and Features / Primers jump the Properties
 // panel to its own tab. History is a dialog rather than a panel, so that item
 // opens it.
-(function () {
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.oveSidebar = api;
+})(typeof self !== "undefined" ? self : this, function () {
   const VIEWS = [
     { key: "vector", label: "Vector", icon: "circle" },
     { key: "sequence", label: "Sequence", icon: "align-left" },
@@ -196,5 +200,7 @@
     });
   }
 
-  window.oveSidebar = { build, refresh, _currentKey: currentKey, _columnsFor: columnsFor };
-})();
+  // columnsFor and currentKey are pulled out so the layout each nav item
+  // produces can be checked without a running editor.
+  return { build, refresh, columnsFor, currentKey, VIEWS, PROPERTIES_TABS };
+});
