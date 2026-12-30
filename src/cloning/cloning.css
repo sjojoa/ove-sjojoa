@@ -644,19 +644,22 @@ details.ove-cl-details summary {
 }
 
 /* --- the duplex as a bench drawing (#62) --------------------------------
-   Both strands of the template in map order, the primer in an arrow over the
-   strand it anneals to. Every row is the same grid of 1ch cells, so the
-   columns line up without measuring anything. */
+   Both strands of the template in map order, the primer drawn as one closed
+   outline over the strand it anneals to. Every row is the same grid of 1ch
+   cells and the outline is an SVG stretched over that grid, so the two line
+   up without anything being measured. */
 .ove-ar-grid {
   --ove-ar: #8a3ffc;
   padding: 6px 2px 4px;
+  /* set here, not per row: the outline is sized in ch and has to share the
+     grid's font, or the two drift apart the moment either changes */
+  font-family: "Ubuntu Mono", Menlo, monospace;
+  font-size: 13px;
 }
 .bp3-dark .ove-ar-grid {
   --ove-ar: #c08bff;
 }
 .ove-ar-row {
-  font-family: "Ubuntu Mono", Menlo, monospace;
-  font-size: 13px;
   line-height: 1.45;
   white-space: pre;
   position: relative;
@@ -668,46 +671,56 @@ details.ove-cl-details summary {
   box-sizing: border-box;
   text-align: center;
 }
-/* the arrow body: the primer's own bases, roofed and floored */
-.ove-ar-body {
-  border-top: 1.5px solid var(--ove-ar);
-  border-bottom: 1.5px solid var(--ove-ar);
+/* The rows the outline is drawn over. They are taller than the strand rows:
+   the bases sit inside a box, and a box that touches its letters reads as a
+   highlight rather than an outline. Both rows here must stay the same height,
+   because the outline maps one viewBox unit to one of them. */
+.ove-ar-box {
+  position: relative;
+}
+.ove-ar-primer,
+.ove-ar-loose-row {
+  height: 1.85em;
+  line-height: 1.85;
+}
+.ove-ar-outline {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.ove-ar-outline path {
+  stroke: var(--ove-ar);
+}
+/* the primer's own bases, inside the outline */
+.ove-ar-base {
   color: var(--ove-ar);
   font-weight: 600;
 }
-.ove-ar-arm5 {
-  border-left: 1.5px solid var(--ove-ar);
+.ove-ar-base.ove-ph-bad {
+  color: #c23030;
 }
-.ove-ar-arm5-right {
-  border-right: 1.5px solid var(--ove-ar);
+.bp3-dark .ove-ar-base.ove-ph-bad {
+  color: #ff7373;
 }
-/* a base the primer skips: the floor lifts over it rather than the bases
-   closing up and pretending it was never there */
-.ove-ar-gap {
-  border-bottom: none;
-}
-.ove-ar-gap::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 40%;
-  border-top: 1.5px solid var(--ove-ar);
-  border-left: 1.5px solid var(--ove-ar);
-  border-right: 1.5px solid var(--ove-ar);
-}
-/* a 5' tail is the primer's, but it is not duplex: dashed, so the eye does
-   not read it as pairing */
+/* a 5' tail is the primer's, but it is not duplex */
 .ove-ar-tailcell {
-  border-top-style: dashed;
-  border-bottom-style: dashed;
   color: #a66321;
 }
 .bp3-dark .ove-ar-tailcell {
   color: #ffb366;
 }
-/* bases hanging off the 3' tip, past the arrowhead */
+/* bases with no column of their own, on the row the outline steps into */
+.ove-ar-loose,
+.ove-ar-insert {
+  position: absolute;
+  top: 0;
+  width: 1ch;
+  text-align: center;
+  line-height: 1.85em;
+}
 .ove-ar-loose {
   color: #c23030;
   font-weight: 700;
@@ -715,47 +728,9 @@ details.ove-cl-details summary {
 .bp3-dark .ove-ar-loose {
   color: #ff7373;
 }
-/* the point of the arrow: zero width, so it does not shift the grid */
-.ove-ar-point {
-  display: inline-block;
-  width: 0;
-  position: relative;
-}
-.ove-ar-point::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  width: 0.5em;
-  height: 0.5em;
-  border-top: 1.5px solid var(--ove-ar);
-  border-right: 1.5px solid var(--ove-ar);
-}
-.ove-ar-point-r::after {
-  left: -0.15em;
-  transform: translateY(-50%) rotate(45deg);
-}
-.ove-ar-point-l::after {
-  right: calc(1ch - 0.35em);
-  transform: translateY(-50%) rotate(-135deg);
-}
-/* an extra base in the primer has no column of its own: it is boxed between
-   the two it interrupts */
-.ove-ar-loose-row {
-  height: 1.3em;
-}
 .ove-ar-insert {
-  position: absolute;
-  bottom: 0;
-  width: 1.2ch;
-  text-align: center;
   color: var(--ove-ar);
   font-weight: 700;
-  border: 1.5px solid var(--ove-ar);
-  border-radius: 2px;
-  line-height: 1.1;
-}
-.ove-ar-strand {
-  letter-spacing: 0;
 }
 .ove-ar-bottom {
   opacity: 0.9;

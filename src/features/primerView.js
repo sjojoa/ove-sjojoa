@@ -63,17 +63,109 @@
   const COMP = { A: "T", T: "A", G: "C", C: "G", N: "N", R: "Y", Y: "R", K: "M", M: "K", S: "S", W: "W", B: "V", V: "B", D: "H", H: "D" };
   const complementOf = (b) => COMP[String(b || "").toUpperCase()] || b;
 
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const svg = (tag, attrs) => {
+    const el = document.createElementNS(SVGNS, tag);
+    Object.entries(attrs || {}).forEach(([k, v]) => el.setAttribute(k, v));
+    return el;
+  };
+
+  // The outline of the primer: one closed path, whatever the primer is doing.
+  //
+  // Drawn in grid units — x counts columns, y counts rows — over a viewBox
+  // stretched to the text it sits on, so it lines up with the bases without
+  // anything being measured. It is one path rather than a border per base
+  // because a base with nowhere to sit still belongs to the same oligo: the
+  // outline steps up and over an extra base, and steps up to carry an
+  // unpaired 3' tip, instead of leaving either in a box of its own.
+  //
+  //   cols      what each column of the primer is doing
+  //   first/last    the columns the primer spans
+  //   insertAt      column indices an extra base falls in front of
+  //   upper         whether there is a row above to step up into
+  function arrowPath(cols, first, last, insertAt, pointsRight, upper) {
+    const LOW_TOP = upper + 0.08;
+    const LOW_BOT = upper + 0.92;
+    const UP_TOP = 0.08;
+    const UP_BOT = 0.92;
+    const isUp = (i) => cols[i] && cols[i].state === "overhang3";
+    const top = (i) => (isUp(i) ? UP_TOP : LOW_TOP);
+    const bot = (i) => (isUp(i) ? UP_BOT : LOW_BOT);
+    // the 3' end tapers to a point; the 5' end is square
+    const headRight = pointsRight;
+    // How long the taper may be. A stepped-up 3' tip is only a few columns
+    // wide, and a taper longer than the step would swallow the very bases the
+    // step exists to show.
+    let headRun = 0;
+    for (
+      let i = headRight ? last : first;
+      i >= first && i <= last && isUp(i) === isUp(headRight ? last : first);
+      i += headRight ? -1 : 1
+    ) {
+      headRun += 1;
+    }
+    const TAPER = Math.max(0.9, Math.min(2.4, headRun * 0.7));
+    const xLeft = first;
+    const xRight = last + 1;
+    const pts = [];
+    const at = (x, y) => pts.push([x, y]);
+
+    // --- along the top, left to right
+    let y = top(first);
+    at(headRight ? xLeft : xLeft + TAPER, y);
+    for (let i = first; i <= last; i++) {
+      if (insertAt.indexOf(i) !== -1) {
+        // a chimney straddling the join between this column and the one
+        // before it, so the extra base is inside the same outline
+        at(i - 0.7, y);
+        at(i - 0.7, UP_TOP);
+        at(i + 0.7, UP_TOP);
+        at(i + 0.7, y);
+      }
+      const t = top(i);
+      if (t !== y) {
+        at(i, y);
+        at(i, t);
+        y = t;
+      }
+    }
+    at(headRight ? xRight - TAPER : xRight, y);
+    // --- the point
+    const yMid = (y + bot(headRight ? last : first)) / 2;
+    if (headRight) at(xRight + 0.9, yMid);
+    // --- back along the bottom, right to left
+    let y2 = bot(last);
+    at(headRight ? xRight - TAPER : xRight, y2);
+    for (let i = last; i >= first; i--) {
+      const b = bot(i);
+      if (b !== y2) {
+        at(i + 1, y2);
+        at(i + 1, b);
+        y2 = b;
+      }
+      if (cols[i] && cols[i].state === "skipped") {
+        // the floor lifts over a base the primer skips, rather than the
+        // outline running straight past a gap as if nothing were missing
+        at(i + 1, y2);
+        at(i + 1, y2 - 0.42);
+        at(i, y2 - 0.42);
+        at(i, y2);
+      }
+    }
+    at(headRight ? xLeft : xLeft + TAPER, y2);
+    if (!headRight) at(xLeft - 0.9, yMid);
+    return `M ${pts.map(([x, yy]) => `${x.toFixed(2)} ${yy.toFixed(3)}`).join(" L ")} Z`;
+  }
+
   // The duplex drawn the way it is drawn on a bench: both strands of the
   // template running left to right in map order, and the primer in an arrow
   // over the strand it anneals to — above for a top-strand primer, below for
   // one on the bottom strand, pointing the way it extends.
   //
   // Everything is laid out in template order rather than the primer's, so the
-  // sequence under the arrow reads the same here as it does on the map. Two
-  // things therefore sit outside the row of bases: an extra base in the primer,
-  // which has no template position of its own and is drawn in a box between
-  // its neighbours, and the unpaired bases at a 3' tip, which are drawn past
-  // the arrowhead because that is where they are — off the end of the duplex.
+  // sequence under the arrow reads the same here as it does on the map. Only
+  // an extra base in the primer leaves that order, because it has no template
+  // position of its own; the outline steps up to collect it.
   function alignmentBlock(site, primer, template, isCircular) {
     const { h } = ui();
     const cols = H().alignmentColumns(site, primer, template, isCircular);
@@ -84,17 +176,21 @@
     // An inserted base holds no template position, so it comes out of the row
     // and is remembered as sitting between the two columns it fell between.
     const flow = [];
-    const inserts = [];
+    const lifted = [];
+    const insertAt = [];
     ordered.forEach((c) => {
       if (c.state === "insertion") {
-        inserts.push({ at: flow.length, base: c.base });
+        insertAt.push(flow.length);
+        lifted.push({ at: flow.length, base: c.base, boxed: true });
         return;
       }
+      // it keeps its column -- it is sitting over that template base -- but
+      // its letter is drawn on the line above, inside the stepped-up outline
+      if (c.state === "overhang3") lifted.push({ at: flow.length, base: c.base });
       flow.push(c);
     });
 
     const isPrimer = (c) => c.onSite;
-    const inDuplex = (c) => c.onSite && c.state !== "overhang3";
     const firstOf = (test) => flow.findIndex(test);
     const lastOf = (test) => {
       let at = -1;
@@ -103,8 +199,10 @@
       });
       return at;
     };
-    const armStart = pointsRight ? firstOf(isPrimer) : lastOf(isPrimer);
-    const headAt = pointsRight ? lastOf(inDuplex) : firstOf(inDuplex);
+    const pFirst = firstOf(isPrimer);
+    const pLast = lastOf(isPrimer);
+    // a row above is needed for anything the duplex line cannot hold
+    const upper = lifted.length ? 1 : 0;
 
     const cell = (text, cls) =>
       h("span", { className: `ove-ar-cell${cls ? ` ${cls}` : ""}` }, text == null ? " " : text);
@@ -113,35 +211,77 @@
     const primerRow = h(
       "div",
       { className: "ove-ar-row ove-ar-primer" },
-      flow.map((c, i) => {
-        if (!isPrimer(c)) return cell(" ", "");
-        if (c.state === "overhang3") return cell(c.base, "ove-ar-loose");
-        const parts = ["ove-ar-body"];
-        if (i === armStart) parts.push(pointsRight ? "ove-ar-arm5" : "ove-ar-arm5-right");
-        if (c.state === "skipped") parts.push("ove-ar-gap");
+      flow.map((c) => {
+        if (!isPrimer(c) || c.state === "overhang3" || c.state === "skipped") {
+          return cell(" ", "");
+        }
+        const parts = ["ove-ar-base"];
         if (c.state === "mismatch") parts.push("ove-ph-bad");
         if (c.state === "tail") parts.push("ove-ar-tailcell");
-        const body = cell(c.state === "skipped" ? " " : c.base, parts.join(" "));
-        if (i !== headAt) return body;
-        return [body, h("span", { className: `ove-ar-point ove-ar-point-${pointsRight ? "r" : "l"}` })];
+        return cell(c.base, parts.join(" "));
       })
     );
 
-    // bases with nowhere to sit: the extra base in a bulge, boxed between the
-    // two columns it interrupts
-    const looseRow = inserts.length
+    // bases with no column of their own: the extra base of a bulge, and the
+    // unpaired tip the outline steps up to carry
+    const looseRow = lifted.length
       ? h(
           "div",
           { className: "ove-ar-row ove-ar-loose-row" },
-          inserts.map((ins) =>
+          lifted.map((l) =>
             h(
               "span",
-              { className: "ove-ar-insert", style: { left: `calc(${ins.at}ch - 0.6ch)` } },
-              ins.base
+              {
+                className: l.boxed ? "ove-ar-insert" : "ove-ar-loose",
+                style: { left: l.boxed ? `calc(${l.at}ch - 0.5ch)` : `${l.at}ch` },
+              },
+              l.base
             )
           )
         )
       : null;
+
+    const outline =
+      pFirst < 0
+        ? null
+        : (() => {
+            const box = svg("svg", {
+              class: "ove-ar-outline",
+              viewBox: `0 0 ${flow.length} ${upper + 1}`,
+              preserveAspectRatio: "none",
+              "aria-hidden": "true",
+            });
+            // in ch, so the grid and the outline share one unit; the class
+            // carries the same monospace font, or a ch here would be the
+            // panel's font and everything would slide. The height is 100% of
+            // the rows it covers (CSS), so one viewBox unit is one row
+            // whatever the line height is.
+            box.style.width = `${flow.length}ch`;
+            // A bottom-strand primer is drawn under the duplex, so anything
+            // the outline has to step up for steps down instead: same path,
+            // flipped, with the spare row on the far side of the bases.
+            const g = svg("g", {
+              transform: site.bottomStrand ? `translate(0 ${upper + 1}) scale(1 -1)` : "",
+            });
+            g.appendChild(
+              svg("path", {
+                d: arrowPath(flow, pFirst, pLast, insertAt, pointsRight, upper),
+                fill: "none",
+                "stroke-width": "1.5",
+                "stroke-linejoin": "round",
+                "vector-effect": "non-scaling-stroke",
+              })
+            );
+            box.appendChild(g);
+            return box;
+          })();
+
+    const arrowBox = h(
+      "div",
+      { className: "ove-ar-box" },
+      site.bottomStrand ? [primerRow, looseRow] : [looseRow, primerRow],
+      outline
+    );
 
     // ------------------------------------------------------- the two strands
     const strandRow = (bottom) =>
@@ -156,7 +296,7 @@
           const cls =
             !c.onSite || c.state === "tail"
               ? "ove-ph-context"
-              : c.state === "skipped" && anneals
+              : anneals && (c.state === "skipped" || c.state === "mismatch")
               ? "ove-ph-bad"
               : anneals
               ? "ove-ph-template"
@@ -170,8 +310,8 @@
       : `template ${oneBased(site.start)} → ${oneBased(site.end)} · top strand`;
 
     const stack = site.bottomStrand
-      ? [strandRow(false), strandRow(true), primerRow, looseRow]
-      : [looseRow, primerRow, strandRow(false), strandRow(true)];
+      ? [strandRow(false), strandRow(true), arrowBox]
+      : [arrowBox, strandRow(false), strandRow(true)];
 
     return h(
       "div",
@@ -367,6 +507,11 @@
         // which is the end that matters: say which end it is
         if (site.tailLength) {
           chips.push(`${site.tailLength} nt ${site.fivePrimeOnly ? "3′" : "5′"} tail`);
+        }
+        if (site.mismatchCount) {
+          chips.push(
+            `${site.mismatchCount} mismatch${site.mismatchCount > 1 ? "es" : ""}`
+          );
         }
         if (site.indel) {
           chips.push(
