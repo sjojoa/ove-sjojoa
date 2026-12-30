@@ -91,20 +91,11 @@
     const isUp = (i) => cols[i] && cols[i].state === "overhang3";
     const top = (i) => (isUp(i) ? UP_TOP : LOW_TOP);
     const bot = (i) => (isUp(i) ? UP_BOT : LOW_BOT);
-    // the 3' end tapers to a point; the 5' end is square
+    // The 3' end tapers to a point and the 5' end is square. The taper
+    // hangs off the end of the bases rather than starting inside them: the
+    // box has to reach the last letter, or the head cuts across it.
     const headRight = pointsRight;
-    // How long the taper may be. A stepped-up 3' tip is only a few columns
-    // wide, and a taper longer than the step would swallow the very bases the
-    // step exists to show.
-    let headRun = 0;
-    for (
-      let i = headRight ? last : first;
-      i >= first && i <= last && isUp(i) === isUp(headRight ? last : first);
-      i += headRight ? -1 : 1
-    ) {
-      headRun += 1;
-    }
-    const TAPER = Math.max(0.9, Math.min(2.4, headRun * 0.7));
+    const TAPER = 1.8;
     const xLeft = first;
     const xRight = last + 1;
     const pts = [];
@@ -112,7 +103,7 @@
 
     // --- along the top, left to right
     let y = top(first);
-    at(headRight ? xLeft : xLeft + TAPER, y);
+    at(xLeft, y);
     for (let i = first; i <= last; i++) {
       if (insertAt.indexOf(i) !== -1) {
         // a chimney straddling the join between this column and the one
@@ -129,13 +120,13 @@
         y = t;
       }
     }
-    at(headRight ? xRight - TAPER : xRight, y);
-    // --- the point
+    at(xRight, y);
+    // --- the point, beyond the last base
     const yMid = (y + bot(headRight ? last : first)) / 2;
-    if (headRight) at(xRight + 0.9, yMid);
+    if (headRight) at(xRight + TAPER, yMid);
     // --- back along the bottom, right to left
     let y2 = bot(last);
-    at(headRight ? xRight - TAPER : xRight, y2);
+    at(xRight, y2);
     for (let i = last; i >= first; i--) {
       const b = bot(i);
       if (b !== y2) {
@@ -152,9 +143,16 @@
         at(i, y2);
       }
     }
-    at(headRight ? xLeft : xLeft + TAPER, y2);
-    if (!headRight) at(xLeft - 0.9, yMid);
-    return `M ${pts.map(([x, yy]) => `${x.toFixed(2)} ${yy.toFixed(3)}`).join(" L ")} Z`;
+    at(xLeft, y2);
+    if (!headRight) at(xLeft - TAPER, yMid);
+    const outline = `M ${pts.map(([x, yy]) => `${x.toFixed(2)} ${yy.toFixed(3)}`).join(" L ")} Z`;
+    // A short tick off the roof at each insertion, marking which join of the
+    // primer the extra base belongs to -- the chimney shows that there is one,
+    // the tick shows where it goes.
+    const ticks = insertAt
+      .map((i) => `M ${i.toFixed(2)} ${LOW_TOP.toFixed(3)} L ${i.toFixed(2)} ${(LOW_TOP + 0.26).toFixed(3)}`)
+      .join(" ");
+    return ticks ? `${outline} ${ticks}` : outline;
   }
 
   // The duplex drawn the way it is drawn on a bench: both strands of the
