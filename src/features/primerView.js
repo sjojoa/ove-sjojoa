@@ -60,122 +60,275 @@
     });
   }
 
-  // The three-line alignment. Laid out in the primer's own 5'→3' order, so the
-  // template line always reads 3'→5' left to right — including for a primer on
-  // the bottom strand, which runs right-to-left on the map.
+  const COMP = { A: "T", T: "A", G: "C", C: "G", N: "N", R: "Y", Y: "R", K: "M", M: "K", S: "S", W: "W", B: "V", V: "B", D: "H", H: "D" };
+  const complementOf = (b) => COMP[String(b || "").toUpperCase()] || b;
+
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const svg = (tag, attrs) => {
+    const el = document.createElementNS(SVGNS, tag);
+    Object.entries(attrs || {}).forEach(([k, v]) => el.setAttribute(k, v));
+    return el;
+  };
+
+  // The outline of the primer: one closed path, whatever the primer is doing.
   //
-  // The template is drawn under the 5' tail too, greyed: those bases are what
-  // the tail is sitting over and not pairing with, which is the whole point of
-  // telling a tail apart from a mismatch.
+  // Drawn in grid units — x counts columns, y counts rows — over a viewBox
+  // stretched to the text it sits on, so it lines up with the bases without
+  // anything being measured. It is one path rather than a border per base
+  // because a base with nowhere to sit still belongs to the same oligo: the
+  // outline steps up and over an extra base, and steps up to carry an
+  // unpaired 3' tip, instead of leaving either in a box of its own.
+  //
+  //   cols      what each column of the primer is doing
+  //   first/last    the columns the primer spans
+  //   insertAt      column indices an extra base falls in front of
+  //   upper         whether there is a row above to step up into
+  function arrowPath(cols, first, last, insertAt, pointsRight, upper) {
+    const LOW_TOP = upper + 0.08;
+    const LOW_BOT = upper + 0.92;
+    const UP_TOP = 0.08;
+    const UP_BOT = 0.92;
+    const isUp = (i) => cols[i] && cols[i].state === "overhang3";
+    const top = (i) => (isUp(i) ? UP_TOP : LOW_TOP);
+    const bot = (i) => (isUp(i) ? UP_BOT : LOW_BOT);
+    // The 3' end tapers to a point and the 5' end is square. The taper
+    // hangs off the end of the bases rather than starting inside them: the
+    // box has to reach the last letter, or the head cuts across it.
+    const headRight = pointsRight;
+    const TAPER = 1.8;
+    const xLeft = first;
+    const xRight = last + 1;
+    const pts = [];
+    const at = (x, y) => pts.push([x, y]);
+
+    // --- along the top, left to right
+    let y = top(first);
+    at(xLeft, y);
+    for (let i = first; i <= last; i++) {
+      if (insertAt.indexOf(i) !== -1) {
+        // a chimney straddling the join between this column and the one
+        // before it, so the extra base is inside the same outline
+        at(i - 0.7, y);
+        at(i - 0.7, UP_TOP);
+        at(i + 0.7, UP_TOP);
+        at(i + 0.7, y);
+      }
+      const t = top(i);
+      if (t !== y) {
+        at(i, y);
+        at(i, t);
+        y = t;
+      }
+    }
+    at(xRight, y);
+    // --- the point, beyond the last base
+    const yMid = (y + bot(headRight ? last : first)) / 2;
+    if (headRight) at(xRight + TAPER, yMid);
+    // --- back along the bottom, right to left
+    let y2 = bot(last);
+    at(xRight, y2);
+    for (let i = last; i >= first; i--) {
+      const b = bot(i);
+      if (b !== y2) {
+        at(i + 1, y2);
+        at(i + 1, b);
+        y2 = b;
+      }
+      if (cols[i] && cols[i].state === "skipped") {
+        // the floor lifts over a base the primer skips, rather than the
+        // outline running straight past a gap as if nothing were missing
+        at(i + 1, y2);
+        at(i + 1, y2 - 0.42);
+        at(i, y2 - 0.42);
+        at(i, y2);
+      }
+    }
+    at(xLeft, y2);
+    if (!headRight) at(xLeft - TAPER, yMid);
+    const outline = `M ${pts.map(([x, yy]) => `${x.toFixed(2)} ${yy.toFixed(3)}`).join(" L ")} Z`;
+    // A short tick rising from the floor at each insertion, marking which join
+    // of the primer the extra base belongs to: the chimney says there is one,
+    // the tick says where it goes. It rises from the template-facing edge
+    // because the join it points at is a join in the template, and it sits on
+    // the boundary between two character cells, so it never crosses a letter.
+    const TICK = 0.35;
+    const ticks = insertAt
+      .map(
+        (i) =>
+          `M ${i.toFixed(2)} ${LOW_BOT.toFixed(3)} L ${i.toFixed(2)} ${(LOW_BOT - TICK).toFixed(3)}`
+      )
+      .join(" ");
+    return ticks ? `${outline} ${ticks}` : outline;
+  }
+
+  // The duplex drawn the way it is drawn on a bench: both strands of the
+  // template running left to right in map order, and the primer in an arrow
+  // over the strand it anneals to — above for a top-strand primer, below for
+  // one on the bottom strand, pointing the way it extends.
+  //
+  // Everything is laid out in template order rather than the primer's, so the
+  // sequence under the arrow reads the same here as it does on the map. Only
+  // an extra base in the primer leaves that order, because it has no template
+  // position of its own; the outline steps up to collect it.
   function alignmentBlock(site, primer, template, isCircular) {
     const { h } = ui();
-    const rows = H().alignment(site, primer, template);
+    const cols = H().alignmentColumns(site, primer, template, isCircular);
     const seq = String(template || "").toUpperCase();
-    const n = seq.length;
-    const CONTEXT = 8;
-    const len = rows.length;
+    const pointsRight = !site.bottomStrand;
+    const ordered = site.bottomStrand ? cols.slice().reverse() : cols;
 
-    // Template index under a given column, counted in primer coordinates:
-    // `i` is the primer position (negative to the 5' side, >= len to the 3').
-    const anchor = site.fivePrimeOnly
-      ? site.bottomStrand
-        ? site.end
-        : site.start
-      : site.threePrimeEnd;
-    const indexAt = (i) => {
-      if (!n) return null;
-      const stepsFromAnchor = site.fivePrimeOnly ? i : i - (len - 1);
-      const raw = anchor + (site.bottomStrand ? -stepsFromAnchor : stepsFromAnchor);
-      if (raw < 0 || raw >= n) {
-        if (!isCircular) return null;
-        return ((raw % n) + n) % n;
+    // An inserted base holds no template position, so it comes out of the row
+    // and is remembered as sitting between the two columns it fell between.
+    const flow = [];
+    const lifted = [];
+    const insertAt = [];
+    ordered.forEach((c) => {
+      if (c.state === "insertion") {
+        insertAt.push(flow.length);
+        lifted.push({ at: flow.length, base: c.base, boxed: true });
+        return;
       }
-      return raw;
-    };
-    // the base on the strand the primer anneals to
-    const partnerAt = (i) => {
-      const idx = indexAt(i);
-      if (idx === null) return null;
-      return (site.bottomStrand ? seq[idx] : complementOf(seq[idx])).toUpperCase();
-    };
+      // it keeps its column -- it is sitting over that template base -- but
+      // its letter is drawn on the line above, inside the stepped-up outline
+      if (c.state === "overhang3") lifted.push({ at: flow.length, base: c.base });
+      flow.push(c);
+    });
 
-    const span = (text, cls) => h("span", { className: cls }, text);
-    const columns = [];
-    for (let i = -CONTEXT; i < len + CONTEXT; i++) {
-      const row = i >= 0 && i < len ? rows[i] : null;
-      columns.push({
-        i,
-        base: row ? row.base : null,
-        state: row ? row.state : "context",
-        partner: partnerAt(i),
+    const isPrimer = (c) => c.onSite;
+    const firstOf = (test) => flow.findIndex(test);
+    const lastOf = (test) => {
+      let at = -1;
+      flow.forEach((c, i) => {
+        if (test(c)) at = i;
       });
-    }
+      return at;
+    };
+    const pFirst = firstOf(isPrimer);
+    const pLast = lastOf(isPrimer);
+    // a row above is needed for anything the duplex line cannot hold
+    const upper = lifted.length ? 1 : 0;
 
-    // A base that does not pair is lifted onto its own line above the primer,
-    // the way a bench drawing steps a tail or a mismatch up off the duplex.
-    // The eye then reads one straight run of paired bases, with the
-    // unpaired ones standing clear of it rather than hiding in the middle.
-    const isRaised = (c) =>
-      c.state === "tail" || c.state === "mismatch" || c.state === "insertion";
-    const hasRaised = columns.some(isRaised);
-    const raisedLine = hasRaised
+    const cell = (text, cls) =>
+      h("span", { className: `ove-ar-cell${cls ? ` ${cls}` : ""}` }, text == null ? " " : text);
+
+    // ------------------------------------------------------------ the arrow
+    const primerRow = h(
+      "div",
+      { className: "ove-ar-row ove-ar-primer" },
+      flow.map((c) => {
+        if (!isPrimer(c) || c.state === "overhang3" || c.state === "skipped") {
+          return cell(" ", "");
+        }
+        const parts = ["ove-ar-base"];
+        if (c.state === "mismatch") parts.push("ove-ph-bad");
+        if (c.state === "tail") parts.push("ove-ar-tailcell");
+        return cell(c.base, parts.join(" "));
+      })
+    );
+
+    // bases with no column of their own: the extra base of a bulge, and the
+    // unpaired tip the outline steps up to carry
+    const looseRow = lifted.length
       ? h(
           "div",
-          { className: "ove-ph-line ove-ph-raised" },
-          span("   ", ""),
-          columns.map((c) => span(isRaised(c) ? c.base || " " : " ", isRaised(c) ? "ove-ph-bad" : "")),
-          span("   ", "")
+          { className: "ove-ar-row ove-ar-loose-row" },
+          lifted.map((l) =>
+            h(
+              "span",
+              {
+                className: l.boxed ? "ove-ar-insert" : "ove-ar-loose",
+                style: { left: l.boxed ? `calc(${l.at}ch - 0.5ch)` : `${l.at}ch` },
+              },
+              l.base
+            )
+          )
         )
       : null;
-    const primerLine = h(
+
+    const outline =
+      pFirst < 0
+        ? null
+        : (() => {
+            const box = svg("svg", {
+              class: "ove-ar-outline",
+              viewBox: `0 0 ${flow.length} ${upper + 1}`,
+              preserveAspectRatio: "none",
+              "aria-hidden": "true",
+            });
+            // in ch, so the grid and the outline share one unit; the class
+            // carries the same monospace font, or a ch here would be the
+            // panel's font and everything would slide. The height is 100% of
+            // the rows it covers (CSS), so one viewBox unit is one row
+            // whatever the line height is.
+            box.style.width = `${flow.length}ch`;
+            // A bottom-strand primer is drawn under the duplex, so anything
+            // the outline has to step up for steps down instead: same path,
+            // flipped, with the spare row on the far side of the bases.
+            const g = svg("g", {
+              transform: site.bottomStrand ? `translate(0 ${upper + 1}) scale(1 -1)` : "",
+            });
+            g.appendChild(
+              svg("path", {
+                d: arrowPath(flow, pFirst, pLast, insertAt, pointsRight, upper),
+                fill: "none",
+                "stroke-width": "1.5",
+                "stroke-linejoin": "round",
+                "vector-effect": "non-scaling-stroke",
+              })
+            );
+            box.appendChild(g);
+            return box;
+          })();
+
+    const arrowBox = h(
       "div",
-      { className: "ove-ph-line" },
-      span("5′ ", "ove-ph-end"),
-      columns.map((c) =>
-        span(isRaised(c) ? " " : c.base || " ", c.state === "match" ? "ove-ph-good" : "")
-      ),
-      span(" 3′", "ove-ph-end")
-    );
-    const bars = h(
-      "div",
-      { className: "ove-ph-line ove-ph-bars" },
-      span("   ", ""),
-      columns.map((c) => span(c.state === "match" ? "|" : " ", ""))
-    );
-    // the stretch the primer actually sits on, shaded so the binding site is
-    // visible as a block rather than having to be read off the bars
-    const templateLine = h(
-      "div",
-      { className: "ove-ph-line" },
-      span("3′ ", "ove-ph-end"),
-      columns.map((c) => {
-        const onSite = c.i >= 0 && c.i < len && c.state !== "tail";
-        const cls =
-          c.state === "mismatch"
-            ? "ove-ph-bad"
-            : c.state === "match"
-            ? "ove-ph-template"
-            : "ove-ph-context";
-        return span(c.partner || " ", onSite ? `${cls} ove-ph-paired` : cls);
-      }),
-      span(" 5′", "ove-ph-end")
+      { className: "ove-ar-box" },
+      site.bottomStrand ? [primerRow, looseRow] : [looseRow, primerRow],
+      outline
     );
 
+    // ------------------------------------------------------- the two strands
+    const strandRow = (bottom) =>
+      h(
+        "div",
+        { className: `ove-ar-row ove-ar-strand${bottom ? " ove-ar-bottom" : ""}` },
+        flow.map((c) => {
+          const top = c.templateIndex == null ? null : seq[c.templateIndex];
+          const base = top == null ? " " : bottom ? complementOf(top) : top;
+          // the strand this primer anneals to is the one worth reading
+          const anneals = bottom !== site.bottomStrand;
+          const cls =
+            !c.onSite || c.state === "tail"
+              ? "ove-ph-context"
+              : anneals && (c.state === "skipped" || c.state === "mismatch")
+              ? "ove-ph-bad"
+              : anneals
+              ? "ove-ph-template"
+              : "ove-ph-context";
+          return cell(base, cls);
+        })
+      );
+
     const strandNote = site.bottomStrand
-      ? `template ${oneBased(site.end)} → ${oneBased(site.start)} · bottom-strand primer, so it reads right-to-left on the map`
+      ? `template ${oneBased(site.end)} → ${oneBased(site.start)} · the primer anneals to the top strand and extends leftwards on the map`
       : `template ${oneBased(site.start)} → ${oneBased(site.end)} · top strand`;
+
+    const stack = site.bottomStrand
+      ? [strandRow(false), strandRow(true), arrowBox]
+      : [arrowBox, strandRow(false), strandRow(true)];
 
     return h(
       "div",
       { className: "ove-ph-align" },
-      h("div", { className: "ove-ph-alignscroll" }, raisedLine,
-      primerLine, bars, templateLine),
+      h(
+        "div",
+        { className: "ove-ph-alignscroll ove-ar-grid" },
+        stack
+      ),
       h("div", { className: "ove-ph-strandnote" }, strandNote)
     );
   }
 
-  const COMP = { A: "T", T: "A", G: "C", C: "G", N: "N", R: "Y", Y: "R", K: "M", M: "K", S: "S", W: "W", B: "V", V: "B", D: "H", H: "D" };
-  const complementOf = (b) => COMP[String(b || "").toUpperCase()] || b;
 
   // ------------------------------------------------------------------- view
   // { el, getBases, setBases, getSite, getSites, refresh, setTemplate }
@@ -245,7 +398,7 @@
         h("span", {}, "bases at the 3′ end must pair"),
         h("span", { className: "ove-cl-hint" }, "the end a polymerase extends from")
       ),
-      h("div", { className: "ove-ph-param-row" }, isolated.el, h("span", { className: "ove-cl-hint" }, "one mismatch 5′ of that, with pairing bases either side")),
+      h("div", { className: "ove-ph-param-row" }, isolated.el, h("span", { className: "ove-cl-hint" }, "one mismatch inside that stretch, with pairing bases either side")),
       h(
         "div",
         { className: "ove-ph-param-row" },
@@ -343,14 +496,26 @@
           `Tm ${Number.isFinite(site.tm) ? site.tm.toFixed(1) : "–"} °C` +
             (site.mismatchCount || site.indel
               ? " (as if perfectly paired)"
-              : site.tailLength
+              : site.tailLength || site.overhang3Length
               ? " (paired stretch)"
               : "")
         );
+        // the end a polymerase extends from is not pairing: say so plainly,
+        // because whether it still primes is a question about the enzyme
+        if (site.overhang3Length) {
+          chips.push(
+            `${site.overhang3Length} nt unpaired at the 3′ end — needs a proofreading polymerase`
+          );
+        }
         // on a 5'-anchored site the unpaired stretch hangs off the 3' end,
         // which is the end that matters: say which end it is
         if (site.tailLength) {
           chips.push(`${site.tailLength} nt ${site.fivePrimeOnly ? "3′" : "5′"} tail`);
+        }
+        if (site.mismatchCount) {
+          chips.push(
+            `${site.mismatchCount} mismatch${site.mismatchCount > 1 ? "es" : ""}`
+          );
         }
         if (site.indel) {
           chips.push(
@@ -453,6 +618,7 @@
           `${oneBased(site.start)} .. ${oneBased(site.end)} · ` +
             `${site.bottomStrand ? "bottom" : "top"} strand · ` +
             `${site.annealLength} nt pairing` +
+            (site.overhang3Length ? ` · ${site.overhang3Length} nt unpaired at the 3′ end` : "") +
             (site.mismatchCount ? ` · ${site.mismatchCount} mismatch${site.mismatchCount > 1 ? "es" : ""}` : "") +
             (site.indel
               ? site.indel.kind === "insertion"

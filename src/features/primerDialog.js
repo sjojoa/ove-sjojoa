@@ -212,8 +212,45 @@
     return React.createElement("div", { className: "ove-ph-dialog-host", ref });
   }
 
+  // What each base of the oligo is doing, for the dialog's own Bases field.
+  //
+  // That field used to colour itself by comparing the bases to the template
+  // position by position, which is right only while the two are in step: one
+  // bulge and every base after it reddens, so the field called a good primer
+  // broken while the panel underneath it called the same primer fine. This
+  // answers from the same hybridisation walk the panel draws, so the two
+  // agree by construction.
+  //
+  // Called on every render of the field, so the answer is memoised on its
+  // inputs — scanning a plasmid for one keystroke is work enough once.
+  let lastStates = null;
+  function baseStates(q) {
+    const H = window.ovePrimerHybridization;
+    const bases = String((q && q.bases) || "").toUpperCase();
+    const seq = (q && q.sequence) || "";
+    if (!H || !bases || !seq) return null;
+    const key = `${bases}|${seq.length}|${q.start}|${q.end}|${q.forward}|${q.isCircular}`;
+    if (lastStates && lastStates.key === key) return lastStates.states;
+
+    const found = H.findSites(seq, bases, { isCircular: !!q.isCircular });
+    if (!found.sites.length) {
+      // nothing to say that the plain compare would not say better
+      lastStates = { key, states: null };
+      return null;
+    }
+    // the site the annotation is actually on, where the primer binds in more
+    // than one place: the field is describing this primer, not the best one
+    const here =
+      found.sites.find((s) => s.start === q.start && s.end === q.end) || found.sites[0];
+    const states = H.alignment(here, bases, seq).map((r) => r.state);
+    lastStates = { key, states };
+    return states;
+  }
+  window.ovePrimerBaseStates = baseStates;
+
   // isNewEmptyRange and startingBases are exposed for the unit tests.
   window.ovePrimerDialog = {
+    baseStates,
     render,
     ref,
     isNewEmptyRange,

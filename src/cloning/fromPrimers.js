@@ -65,9 +65,12 @@
       };
     }
     const site = usable[0];
-    const equallyGood = usable.filter(
-      (s) => s.mismatchCount === site.mismatchCount && s.annealLength === site.annealLength
-    );
+    // Equally good means equally imperfect: a reading that needs a bulge or
+    // an unpaired 3' tip to work is not a rival to one that needs neither,
+    // even where the two cover the same number of bases.
+    const flaws = (s) =>
+      `${s.mismatchCount}/${s.indel ? 1 : 0}/${s.overhang3Length || 0}/${s.annealLength}`;
+    const equallyGood = usable.filter((s) => flaws(s) === flaws(site));
     return {
       ok: true,
       site,

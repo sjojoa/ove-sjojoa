@@ -2,6 +2,7 @@ const assert = require("assert");
 const {
   findSites,
   alignment,
+  alignmentColumns,
   describe: describeSite,
   reverseComplement,
   DEFAULT_PARAMS,
@@ -103,12 +104,20 @@ describe("primer hybridisation: finding binding sites", () => {
     assert.strictEqual(r.sites[0].annealLength, 22);
   });
 
-  it("rejects a site whose 3' terminal bases do not pair", () => {
+  it("reports a site whose 3' terminal bases do not pair, as an overhang", () => {
     const bases = T.slice(40, 65).split("");
     bases[bases.length - 2] = bases[bases.length - 2] === "A" ? "C" : "A";
     const r = findSites(T, bases.join(""), {});
-    assert.deepStrictEqual(r.sites, []);
-    assert.ok(/no binding site/.test(r.reason));
+    // whether a polymerase chews this back and extends is the enzyme's
+    // business, so the site is shown with the dangling bases marked rather
+    // than thrown away
+    const s = r.sites[0];
+    assert.ok(s, "an unpaired 3' tip should not hide the duplex behind it");
+    // the swapped base is one in from the end, so the duplex starts two in
+    assert.strictEqual(s.overhang3Length, 2);
+    assert.strictEqual(s.overhang3Seq, bases.slice(-2).join(""));
+    assert.strictEqual(s.mismatchCount, 0, "a dangling tip is not a mismatch");
+    assert.strictEqual(s.annealLength, 23);
   });
 
   it("will not call two adjacent mismatches isolated", () => {
@@ -265,6 +274,70 @@ describe("primer hybridisation: reverse complement", () => {
   });
 });
 
+describe("what the walk forgives away from the 3\u2032 tip", () => {
+  // A 30mer over a unique stretch, so the only question is what the walk
+  // forgives. minMatch3Prime is a required pairing length, not a zone of
+  // perfection: a bulge or a mismatch in the primer's middle used to throw
+  // the whole site away even with fifteen perfect bases below it.
+  const region = T.slice(100, 130);
+  const drop = (i) => region.slice(0, i) + region.slice(i + 1);
+  const swap = (i) => region.slice(0, i) + (region[i] === "A" ? "C" : "A") + region.slice(i + 1);
+
+  it("binds across a base missing from the middle", () => {
+    const s = findSites(T, drop(15), {}).sites[0];
+    assert.ok(s, "a single-base deletion mid-primer should still bind");
+    assert.strictEqual(s.tailLength, 0);
+    assert.strictEqual(s.indel.kind, "deletion");
+  });
+
+  it("binds across a mismatch in the middle", () => {
+    const s = findSites(T, swap(20), {}).sites[0];
+    assert.ok(s, "an isolated mismatch mid-primer should still bind");
+    assert.strictEqual(s.mismatchCount, 1);
+  });
+
+  it("calls an unpaired base at the very 3\u2032 end an overhang, not a mismatch", () => {
+    const s = findSites(T, swap(29), {}).sites[0];
+    assert.ok(s, "the duplex 5\u2032 of the dangling base is still real");
+    assert.strictEqual(s.overhang3Length, 1);
+    assert.strictEqual(s.mismatchCount, 0);
+    assert.strictEqual(s.indel, null);
+    assert.strictEqual(s.annealLength, 29);
+  });
+
+  it("lifts the whole tip when the defect is a few bases in", () => {
+    // a mismatch three from the end takes the two pairing bases 3' of it
+    // with it: the duplex ends where the trouble starts
+    const s = findSites(T, swap(27), {}).sites[0];
+    assert.ok(s);
+    assert.strictEqual(s.overhang3Length, 3);
+    assert.strictEqual(s.mismatchCount, 0);
+    assert.strictEqual(s.annealLength, 27);
+  });
+
+  it("gives up once the 3\u2032 end dangles too far to be worth showing", () => {
+    // eight bases of nonsense on the end: past any proofreading rescue
+    const r = findSites(T, region + "GGGGGGGG", {});
+    assert.strictEqual(r.sites.length, 0);
+    assert.ok(/no binding site/.test(r.reason));
+  });
+
+  it("will not take a bulge and a dangling tip in the same reading", () => {
+    // the dangling bases would buy the register the bulge pays back, which
+    // is one duplex slid along rather than two defects
+    const r = findSites(T, drop(15) + "GG", {});
+    r.sites.forEach((s) =>
+      assert.ok(!(s.overhang3Length && s.indel), "overhang and bulge together")
+    );
+  });
+
+  it("reports one reading of a place, not every alignment of it", () => {
+    // a clean primer has exactly one answer, however many ways a bulge could
+    // be slid through it
+    assert.strictEqual(findSites(T, region, {}).sites.length, 1);
+  });
+});
+
 describe("a single-base bulge (#62)", () => {
   const region = "GTCACGCACAGGCGCGCCCTCCTG";
   const tpl = "TTACGGATACCTGTCCGCCTTT" + region + "ACTTCACGCAGGTTACCGGAT";
@@ -315,5 +388,70 @@ describe("a single-base bulge (#62)", () => {
     const ins = rows.filter((r) => r.state === "insertion");
     assert.strictEqual(ins.length, 1);
     assert.strictEqual(ins[0].partner, null, "a bulged base pairs with nothing");
+  });
+});
+
+describe("the drawn columns keep the two strands in register", () => {
+  // The whole point: a bulge must not shift the partners of the bases either
+  // side of it. Before the columns were built off the walk's own map, a
+  // single extra or missing base re-pointed every column 5' of it at the
+  // wrong template base, and a perfectly good primer drew as a run of
+  // mismatches.
+  const region = T.slice(100, 125);
+  const columnsFor = (primer) => {
+    const r = findSites(T, primer, {});
+    assert.strictEqual(r.sites.length > 0, true, `no site for ${primer}`);
+    return alignmentColumns(r.sites[0], primer, T, false);
+  };
+  // every column that holds a primer base and claims to pair really does
+  const pairsUp = { A: "T", T: "A", G: "C", C: "G" };
+  const checkMatches = (cols) =>
+    cols
+      .filter((c) => c.state === "match")
+      .forEach((c) =>
+        assert.strictEqual(
+          pairsUp[c.base],
+          c.partner,
+          `column ${c.base}/${c.partner} is called a match but does not pair`
+        )
+      );
+
+  it("pairs every matched column correctly with no bulge", () => {
+    checkMatches(columnsFor(region));
+  });
+
+  it("pairs every matched column correctly across an extra primer base", () => {
+    const cols = columnsFor(region.slice(0, 12) + "T" + region.slice(12));
+    checkMatches(cols);
+    const bulge = cols.filter((c) => c.state === "insertion");
+    assert.strictEqual(bulge.length, 1);
+    assert.strictEqual(bulge[0].partner, null, "an inserted base sits over nothing");
+  });
+
+  it("leaves a gap column for a template base the primer skips", () => {
+    const primer = region.slice(0, 12) + region.slice(13);
+    const cols = columnsFor(primer);
+    checkMatches(cols);
+    const gap = cols.filter((c) => c.state === "skipped");
+    assert.strictEqual(gap.length, 1, "the skipped base needs a column of its own");
+    assert.strictEqual(gap[0].base, null, "nothing sits over it");
+    assert.ok(gap[0].partner, "but the template base it skipped is shown");
+    // the primer's bases all still appear, in order, around the gap
+    assert.strictEqual(
+      cols
+        .filter((c) => c.onSite && c.base)
+        .map((c) => c.base)
+        .join(""),
+      primer
+    );
+  });
+
+  it("runs the template on unbroken under a 5' tail", () => {
+    const primer = "GGGGCCCCGG" + region;
+    const cols = columnsFor(primer);
+    checkMatches(cols);
+    const tail = cols.filter((c) => c.state === "tail");
+    assert.strictEqual(tail.length, 10);
+    tail.forEach((c) => assert.ok(c.partner, "the tail shows what it is sitting over"));
   });
 });

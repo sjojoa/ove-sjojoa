@@ -642,3 +642,96 @@ details.ove-cl-details summary {
   border-right-width: 2px;
   border-bottom-right-radius: 9px;
 }
+
+/* --- the duplex as a bench drawing (#62) --------------------------------
+   Both strands of the template in map order, the primer drawn as one closed
+   outline over the strand it anneals to. Every row is the same grid of 1ch
+   cells and the outline is an SVG stretched over that grid, so the two line
+   up without anything being measured. */
+.ove-ar-grid {
+  --ove-ar: #8a3ffc;
+  padding: 6px 2px 4px;
+  /* set here, not per row: the outline is sized in ch and has to share the
+     grid's font, or the two drift apart the moment either changes */
+  font-family: "Ubuntu Mono", Menlo, monospace;
+  font-size: 13px;
+}
+.bp3-dark .ove-ar-grid {
+  --ove-ar: #c08bff;
+}
+.ove-ar-row {
+  line-height: 1.45;
+  white-space: pre;
+  position: relative;
+  height: 1.45em;
+}
+.ove-ar-cell {
+  display: inline-block;
+  width: 1ch;
+  box-sizing: border-box;
+  text-align: center;
+}
+/* The rows the outline is drawn over. They are taller than the strand rows:
+   the bases sit inside a box, and a box that touches its letters reads as a
+   highlight rather than an outline. Both rows here must stay the same height,
+   because the outline maps one viewBox unit to one of them. */
+.ove-ar-box {
+  position: relative;
+}
+.ove-ar-primer,
+.ove-ar-loose-row {
+  height: 1.85em;
+  line-height: 1.85;
+}
+.ove-ar-outline {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.ove-ar-outline path {
+  stroke: var(--ove-ar);
+}
+/* the primer's own bases, inside the outline */
+.ove-ar-base {
+  color: var(--ove-ar);
+  font-weight: 600;
+}
+.ove-ar-base.ove-ph-bad {
+  color: #c23030;
+}
+.bp3-dark .ove-ar-base.ove-ph-bad {
+  color: #ff7373;
+}
+/* a 5' tail is the primer's, but it is not duplex */
+.ove-ar-tailcell {
+  color: #a66321;
+}
+.bp3-dark .ove-ar-tailcell {
+  color: #ffb366;
+}
+/* bases with no column of their own, on the row the outline steps into */
+.ove-ar-loose,
+.ove-ar-insert {
+  position: absolute;
+  top: 0;
+  width: 1ch;
+  text-align: center;
+  line-height: 1.85em;
+}
+.ove-ar-loose {
+  color: #c23030;
+  font-weight: 700;
+}
+.bp3-dark .ove-ar-loose {
+  color: #ff7373;
+}
+.ove-ar-insert {
+  color: var(--ove-ar);
+  font-weight: 700;
+}
+.ove-ar-bottom {
+  opacity: 0.9;
+}
