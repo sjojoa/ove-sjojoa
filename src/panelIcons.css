@@ -20,13 +20,19 @@
   border-radius: 3px;
   background: none;
   cursor: pointer;
-  color: #5c7080;
+  color: #404854;
   font-size: 11px;
   font-weight: 600;
   line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+/* Blueprint sets a colour on its icons, so the button's has to be handed down
+   or only the AA text would darken */
+.ove-panel-icon .bp3-icon,
+.ove-panel-icon .bp3-icon-standard {
+  color: inherit;
 }
 
 .ove-panel-icon:hover {
@@ -51,7 +57,7 @@
 }
 
 .bp3-dark .ove-panel-icon {
-  color: #a7b6c2;
+  color: #d3d8de;
 }
 
 .bp3-dark .ove-panel-icon:hover {
