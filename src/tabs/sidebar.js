@@ -178,7 +178,30 @@
     document.body.classList.add("ove-has-sidebar");
   }
 
+  // The nav sits between the editor's toolbar and its status bar, both of
+  // which run the full width. Their heights are measured rather than assumed:
+  // the toolbar wraps to a second row at narrow widths, and a nav pinned to a
+  // guessed height would then overlap it.
+  let watching = null;
+  function measureChrome() {
+    const bar = document.querySelector(".veToolbar-outer");
+    const status = document.querySelector(".veStatusBar");
+    const set = (name, px) => {
+      if (px > 0) document.body.style.setProperty(name, `${Math.round(px)}px`);
+    };
+    if (bar) set("--ove-toolbar-h", bar.getBoundingClientRect().height);
+    if (status) set("--ove-statusbar-h", status.getBoundingClientRect().height);
+    if (bar && typeof ResizeObserver === "function" && watching !== bar) {
+      if (watching && watching.__oveRo) watching.__oveRo.disconnect();
+      const ro = new ResizeObserver(() => measureChrome());
+      ro.observe(bar);
+      bar.__oveRo = ro;
+      watching = bar;
+    }
+  }
+
   function refresh() {
+    measureChrome();
     if (!el) return;
     const ed = activeEditor();
     const key = ed ? currentKey(ed) : null;

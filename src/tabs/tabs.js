@@ -47,6 +47,9 @@
     // so it is built with the rest of the chrome and refreshed whenever the
     // tab in front changes (#61).
     if (window.oveSidebar) window.oveSidebar.build();
+    // the panel header buttons anchor themselves to each panel's tab row and
+    // keep up with React on their own, so they need no refresh from here
+    if (window.ovePanelIcons) window.ovePanelIcons.build();
   }
 
   // ---------------------------------------------------------------- render

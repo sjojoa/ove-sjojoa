@@ -86,3 +86,49 @@
 .bp3-dark .veEditor .ve-panel .ove-slider .bp3-slider-handle:hover {
   background: #ced9e0;
 }
+
+/* Panels read as white cards on a grey field, as in the mockup. */
+.tg-editor-container {
+  background: #f1f3f6;
+  padding: 8px;
+}
+
+.bp3-dark .veEditor .tg-editor-container {
+  background: #21262b;
+}
+
+.tg-editor-container .ve-panel {
+  background: #fff;
+  border: 1px solid #d8e1e8;
+  border-radius: 8px;
+  /* clips the tab row so the card's top corners round above it */
+  overflow: hidden;
+}
+
+.bp3-dark .veEditor .tg-editor-container .ve-panel {
+  background: #2b3137;
+  border-color: #394b59;
+}
+
+/* The reflex splitter is the only thing between the columns, so it is the gutter. */
+.tg-editor-container > .reflex-layout > .reflex-splitter {
+  width: 8px;
+  background: transparent;
+  border: none;
+}
+
+/* Widths, margins and the icon gap are set inline by the editor, hence !important. */
+.ve-panel .ove-slider {
+  width: 96px !important;
+  margin: 0 0 0 6px !important;
+  padding-top: 2px !important;
+}
+
+.ve-panel .ove-slider .bp3-icon {
+  margin-right: 2px !important;
+}
+
+/* Pull the zoom slider up against the rotate slider (inline left: 150px). */
+.veCircularView > div:has(> .veZoomCircularSlider) {
+  left: 102px !important;
+}

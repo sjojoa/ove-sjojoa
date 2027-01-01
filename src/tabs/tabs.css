@@ -84,9 +84,13 @@ body.ove-has-tabs {
   right: 0;
   bottom: 0;
 }
-/* the editor gives up the width the nav takes */
-body.ove-has-sidebar #ove-docs {
-  left: var(--ove-nav-w);
+/* The editor keeps the full width so its toolbar and status bar run edge to
+   edge as in the mockup; only the panels between them give up the width the
+   nav takes. */
+body.ove-has-sidebar .tg-editor-container {
+  /* the nav's width plus the same inset the panels have on their other sides */
+  padding-left: calc(var(--ove-nav-w) + 8px);
+  box-sizing: border-box;
 }
 .ove-doc {
   position: absolute;
@@ -173,18 +177,20 @@ body.ove-has-tabs .veVersionHistoryViewContainer > .veVersionHistoryView {
    two are kept on one custom property. */
 body.ove-has-sidebar {
   --ove-nav-w: 188px;
-  /* the editor's toolbar, which the nav sits beside rather than under: the
-     nav's first item lines up with the panel tabs, as in the mockup */
+  /* measured from the live toolbar and status bar by sidebar.js, because the
+     toolbar wraps at narrow widths and a guess here would leave the nav
+     overlapping it. These are only the fallback. */
   --ove-toolbar-h: 85px;
+  --ove-statusbar-h: 28px;
 }
 #ove-sidebar {
   position: fixed;
-  top: 32px;
+  top: calc(32px + var(--ove-toolbar-h));
   left: 0;
-  bottom: 0;
+  bottom: var(--ove-statusbar-h);
   width: var(--ove-nav-w);
   box-sizing: border-box;
-  padding: calc(var(--ove-toolbar-h) + 8px) 10px 14px;
+  padding: 8px 10px 14px;
   background: #f6f8fa;
   border-right: 1px solid rgba(16, 22, 26, 0.15);
   overflow-y: auto;
