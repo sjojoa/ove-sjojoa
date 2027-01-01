@@ -7,7 +7,10 @@
   gap: 2px;
   transform: translateX(-100%); /* js gives the row's right edge as `left` */
   padding-right: 8px;
-  z-index: 3;
+  /* above .veEditor's own 15000: the group is a sibling of the editor, so a
+     smaller value puts it behind the whole thing -- laid out in the right
+     place, measurably the right size, and painted under an opaque panel. */
+  z-index: 15001;
   pointer-events: none;
 }
 
