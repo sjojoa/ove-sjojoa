@@ -22,8 +22,8 @@ body.ove-has-tabs {
   -webkit-app-region: drag; /* empty strip space still drags the window */
 }
 .bp3-dark #ove-tabstrip {
-  background: #262c33;
-  border-bottom-color: rgba(255, 255, 255, 0.15);
+  background: var(--ove-d-chrome);
+  border-bottom-color: var(--ove-d-line);
 }
 .ove-tab {
   -webkit-app-region: no-drag;
@@ -43,16 +43,16 @@ body.ove-has-tabs {
   white-space: nowrap;
 }
 .bp3-dark .ove-tab {
-  background: #333a42;
-  border-color: rgba(255, 255, 255, 0.14);
-  color: #e1e8ed;
+  background: transparent;
+  border-color: transparent;
+  color: var(--ove-d-dim);
 }
 .ove-tab-active {
   background: #fff;
   font-weight: 600;
 }
 .bp3-dark .ove-tab-active {
-  background: #30404d;
+  color: var(--ove-d-text);
 }
 .ove-tab-dragging {
   opacity: 0.6;
@@ -197,8 +197,8 @@ body.ove-has-sidebar {
   z-index: 5000;
 }
 .bp3-dark #ove-sidebar {
-  background: #2b3137;
-  border-right-color: rgba(255, 255, 255, 0.15);
+  background: var(--ove-d-chrome);
+  border-right-color: var(--ove-d-line);
 }
 .ove-nav {
   display: flex;
@@ -239,18 +239,18 @@ body.ove-has-sidebar {
   color: #1668c1;
 }
 .bp3-dark .ove-nav-item {
-  color: #f6f7f9;
+  color: var(--ove-d-text);
 }
 .bp3-dark .ove-nav-item:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.08);
 }
 .bp3-dark .ove-nav-active,
 .bp3-dark .ove-nav-active:hover:not(:disabled) {
-  background: rgba(45, 114, 210, 0.25);
-  color: #8abbff;
+  background: var(--ove-d-accent-bg);
+  color: var(--ove-d-accent);
 }
 .bp3-dark .ove-nav-active .bp3-icon-standard {
-  color: #8abbff;
+  color: var(--ove-d-accent);
 }
 .ove-nav-head {
   margin: 16px 0 6px;
@@ -262,7 +262,7 @@ body.ove-has-sidebar {
   color: #5f6b7c;
 }
 .bp3-dark .ove-nav-head {
-  color: #abb3bf;
+  color: var(--ove-d-dim);
 }
 .ove-nav-layers {
   display: flex;
@@ -289,12 +289,9 @@ body.ove-has-sidebar {
 .ove-tab:not(.ove-tab-active):hover {
   background: rgba(16, 22, 26, 0.06);
 }
-.bp3-dark #ove-tabstrip {
-  background: #22272c;
-}
 .bp3-dark .ove-tab-active {
-  background: #30363d;
-  border-color: rgba(255, 255, 255, 0.13);
+  background: var(--ove-d-raise);
+  border-color: var(--ove-d-line);
 }
 .bp3-dark .ove-tab:not(.ove-tab-active):hover {
   background: rgba(255, 255, 255, 0.07);
@@ -327,7 +324,7 @@ body.ove-has-sidebar {
   background: rgba(16, 22, 26, 0.1);
 }
 .bp3-dark #ove-newtab {
-  color: #abb3bf;
+  color: var(--ove-d-dim);
 }
 .bp3-dark #ove-newtab:hover {
   background: rgba(255, 255, 255, 0.1);

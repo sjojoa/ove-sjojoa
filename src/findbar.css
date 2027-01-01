@@ -7,7 +7,7 @@
 }
 
 .bp3-dark .veFindBar {
-  background: #2b3137 !important;
+  background: var(--ove-d-panel) !important;
   border: none !important;
   border-radius: 10px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 3px 10px rgba(0, 0, 0, 0.4);
@@ -32,16 +32,16 @@
 }
 
 .bp3-dark .veFindBar .bp3-input-group .bp3-input {
-  background: #222930;
-  border-color: #3b454e;
+  background: var(--ove-d-bg);
+  border-color: var(--ove-d-line);
 }
 
 .bp3-dark .veFindBar .bp3-input-group .bp3-input:focus {
-  border-color: #48aff0;
+  border-color: var(--ove-d-accent);
 }
 
 .bp3-dark .veFindBar .bp3-input-group .bp3-input::placeholder {
-  color: #737f8b;
+  color: var(--ove-d-faint);
 }
 
 /* The counter, the arrows and the close sit behind the input, not beside it. */
@@ -58,5 +58,5 @@
 .bp3-dark .veFindBar .bp3-input-group > .bp3-icon,
 .bp3-dark .veFindBar .bp3-input-action,
 .bp3-dark .veFindBar .bp3-input-action .bp3-button .bp3-icon {
-  color: #8a9ba8;
+  color: var(--ove-d-dim);
 }

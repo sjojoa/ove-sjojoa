@@ -50,7 +50,7 @@
   vertical-align: middle;
 }
 .bp3-dark .ove-mismatch-detail {
-  color: #a7b6c2;
+  color: var(--ove-d-dim);
 }
 
 /* Reads in an alignment: red, and blue for the one you have selected, to match

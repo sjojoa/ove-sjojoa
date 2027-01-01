@@ -60,15 +60,15 @@
 }
 
 .bp3-dark .ove-panel-icon {
-  color: #d3d8de;
+  color: var(--ove-d-text);
 }
 
 .bp3-dark .ove-panel-icon:hover {
-  background: rgba(138, 155, 168, 0.25);
-  color: #f5f8fa;
+  background: var(--ove-d-raise);
+  color: var(--ove-d-text);
 }
 
 .bp3-dark .ove-panel-icon-active,
 .bp3-dark .ove-panel-icon-active:hover {
-  color: #48aff0;
+  color: var(--ove-d-accent);
 }
