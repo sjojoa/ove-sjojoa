@@ -9,6 +9,16 @@ verification. Everything runs locally — no server, no account, no internet.
 > project) rather than TeselaGen's, to avoid confusion and any trademark infringement.
 > The MIT licence covers copyright, not trademarks.
 
+## What it looks like
+
+![The editor: left navigation, toolbar, circular map and sequence map](docs/screenshot.png)
+
+The left navigation, the toolbar and the panel chrome are this fork's; the maps,
+the sequence view and everything they draw are Open Vector Editor's. Dark mode is
+the same window with the moon button pressed:
+
+![The same window in dark mode](docs/screenshot-dark.png)
+
 ## What this fork adds
 
 ### Sanger read alignment that works offline

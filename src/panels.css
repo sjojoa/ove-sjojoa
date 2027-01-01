@@ -1,0 +1,134 @@
+/* The editor's in-panel tab rows (.ve-draggable-tabs) and the zoom/rotate
+   sliders inside its panels. Scoped away from the Blueprint tabs used by the
+   cloning dialogs and primer tools. */
+
+/* Drop the row's bottom padding so the active tab's underline lands on the
+   row border instead of floating 3px above it. */
+.ve-draggable-tabs {
+  padding-bottom: 0;
+  border-bottom-color: #d8e1e8;
+}
+
+.bp3-dark .veEditor .ve-draggable-tabs {
+  border-bottom-color: #394b59;
+}
+
+.ve-draggable-tabs div[class*="veTab"] {
+  font-size: 13px;
+  color: #5c7080;
+}
+
+.ve-draggable-tabs div[class*="veTab"]:hover {
+  color: #182026;
+}
+
+.bp3-dark .veEditor .ve-draggable-tabs div[class*="veTab"] {
+  color: #a7b6c2;
+}
+
+.bp3-dark .veEditor .ve-draggable-tabs div[class*="veTab"]:hover {
+  color: #f5f8fa;
+}
+
+/* The active tab's blue text and 2px blue underline are already set inline by
+   the editor (and so outrank the grey above); only the weight is ours. */
+.ve-draggable-tabs div.veTabActive {
+  font-weight: 500;
+}
+
+/* Zoom and rotate sliders: grey and quiet rather than Blueprint primary blue. */
+.ve-panel .ove-slider .bp3-icon {
+  color: #8a9ba8;
+  border-radius: 50%;
+  padding: 3px;
+  margin-top: -3px;
+}
+
+.ve-panel .ove-slider .bp3-icon:hover {
+  color: #394b59;
+  background: rgba(167, 182, 194, 0.3);
+}
+
+.ve-panel .ove-slider .bp3-slider-track,
+.ve-panel .ove-slider .bp3-slider-progress {
+  height: 4px;
+  background: #ced9e0;
+}
+
+.ve-panel .ove-slider .bp3-slider-handle {
+  border-radius: 50%;
+  background: #8a9ba8;
+  box-shadow: none;
+}
+
+.ve-panel .ove-slider .bp3-slider-handle:hover {
+  background: #5c7080;
+}
+
+.bp3-dark .veEditor .ve-panel .ove-slider .bp3-icon {
+  color: #8a9ba8;
+}
+
+.bp3-dark .veEditor .ve-panel .ove-slider .bp3-icon:hover {
+  color: #f5f8fa;
+  background: rgba(138, 155, 168, 0.3);
+}
+
+.bp3-dark .veEditor .ve-panel .ove-slider .bp3-slider-track,
+.bp3-dark .veEditor .ve-panel .ove-slider .bp3-slider-progress {
+  background: #394b59;
+}
+
+.bp3-dark .veEditor .ve-panel .ove-slider .bp3-slider-handle {
+  background: #8a9ba8;
+}
+
+.bp3-dark .veEditor .ve-panel .ove-slider .bp3-slider-handle:hover {
+  background: #ced9e0;
+}
+
+/* Panels read as white cards on a grey field, as in the mockup. */
+.tg-editor-container {
+  background: #f1f3f6;
+  padding: 8px;
+}
+
+.bp3-dark .veEditor .tg-editor-container {
+  background: #21262b;
+}
+
+.tg-editor-container .ve-panel {
+  background: #fff;
+  border: 1px solid #d8e1e8;
+  border-radius: 8px;
+  /* clips the tab row so the card's top corners round above it */
+  overflow: hidden;
+}
+
+.bp3-dark .veEditor .tg-editor-container .ve-panel {
+  background: #2b3137;
+  border-color: #394b59;
+}
+
+/* The reflex splitter is the only thing between the columns, so it is the gutter. */
+.tg-editor-container > .reflex-layout > .reflex-splitter {
+  width: 8px;
+  background: transparent;
+  border: none;
+}
+
+/* Widths, margins and the icon gap are set inline by the editor, hence !important. */
+.ve-panel .ove-slider {
+  width: 96px !important;
+  margin: 0 0 0 6px !important;
+  padding-top: 2px !important;
+}
+
+.ve-panel .ove-slider .bp3-icon {
+  margin-right: 2px !important;
+}
+
+/* Pull the zoom slider up against the rotate slider (inline left: 150px). */
+.veCircularView > div:has(> .veZoomCircularSlider) {
+  left: 102px !important;
+}

@@ -1,0 +1,62 @@
+/* The mockup floats the find bar as a rounded white card instead of the vendor's bordered strip. */
+.veFindBar {
+  border: none;
+  border-radius: 10px;
+  padding: 3px 5px;
+  box-shadow: 0 1px 2px rgba(16, 22, 26, 0.08), 0 3px 10px rgba(16, 22, 26, 0.12);
+}
+
+.bp3-dark .veFindBar {
+  background: #2b3137 !important;
+  border: none !important;
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 3px 10px rgba(0, 0, 0, 0.4);
+}
+
+/* The search field is a soft pill: Blueprint's inset chrome reads as a box, the mockup's as a line. */
+.veFindBar .bp3-input-group .bp3-input {
+  border-radius: 8px;
+  border: 1px solid #dce3e8;
+  box-shadow: none;
+  padding-left: 32px;
+  transition: border-color 120ms ease-in-out;
+}
+
+.veFindBar .bp3-input-group .bp3-input:focus {
+  border-color: #137cbd;
+  box-shadow: none;
+}
+
+.veFindBar .bp3-input-group .bp3-input::placeholder {
+  color: #b6c0c9;
+}
+
+.bp3-dark .veFindBar .bp3-input-group .bp3-input {
+  background: #222930;
+  border-color: #3b454e;
+}
+
+.bp3-dark .veFindBar .bp3-input-group .bp3-input:focus {
+  border-color: #48aff0;
+}
+
+.bp3-dark .veFindBar .bp3-input-group .bp3-input::placeholder {
+  color: #737f8b;
+}
+
+/* The counter, the arrows and the close sit behind the input, not beside it. */
+.veFindBar .bp3-input-group > .bp3-icon,
+.veFindBar .bp3-input-action,
+.veFindBar .bp3-input-action .bp3-button .bp3-icon {
+  color: #8a9ba8;
+}
+
+.veFindBar .bp3-input-action {
+  font-size: 12px;
+}
+
+.bp3-dark .veFindBar .bp3-input-group > .bp3-icon,
+.bp3-dark .veFindBar .bp3-input-action,
+.bp3-dark .veFindBar .bp3-input-action .bp3-button .bp3-icon {
+  color: #8a9ba8;
+}

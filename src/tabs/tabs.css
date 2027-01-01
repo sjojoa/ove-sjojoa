@@ -14,8 +14,8 @@ body.ove-has-tabs {
   gap: 2px;
   padding: 3px 6px 0;
   box-sizing: border-box;
-  background: #e8edf2;
-  border-bottom: 1px solid rgba(16, 22, 26, 0.18);
+  background: #eef1f5;
+  border-bottom: 1px solid rgba(16, 22, 26, 0.12);
   z-index: 6000;
   overflow-x: auto;
   overflow-y: hidden;
@@ -32,11 +32,11 @@ body.ove-has-tabs {
   gap: 6px;
   max-width: 220px;
   min-width: 90px;
-  padding: 0 6px 0 10px;
-  border: 1px solid rgba(16, 22, 26, 0.18);
+  padding: 0 6px 0 9px;
+  border: 1px solid transparent;
   border-bottom: none;
-  border-radius: 5px 5px 0 0;
-  background: #d7dee6;
+  border-radius: 7px 7px 0 0;
+  background: transparent;
   font-size: 12px;
   cursor: default;
   user-select: none;
@@ -83,6 +83,14 @@ body.ove-has-tabs {
   left: 0;
   right: 0;
   bottom: 0;
+}
+/* The editor keeps the full width so its toolbar and status bar run edge to
+   edge as in the mockup; only the panels between them give up the width the
+   nav takes. */
+body.ove-has-sidebar .tg-editor-container {
+  /* the nav's width plus the same inset the panels have on their other sides */
+  padding-left: calc(var(--ove-nav-w) + 8px);
+  box-sizing: border-box;
 }
 .ove-doc {
   position: absolute;
@@ -161,4 +169,166 @@ body.ove-has-tabs .veVersionHistoryViewContainer > .veVersionHistoryView {
 }
 .ove-tab-dirty:hover .ove-tab-close::before {
   content: none;
+}
+
+/* --- the left navigation (#61) -----------------------------------------
+   Our own DOM beside the editor: picking an item rearranges the editor's
+   columns through its API. The widths live here and in #ove-docs, so the
+   two are kept on one custom property. */
+body.ove-has-sidebar {
+  --ove-nav-w: 188px;
+  /* measured from the live toolbar and status bar by sidebar.js, because the
+     toolbar wraps at narrow widths and a guess here would leave the nav
+     overlapping it. These are only the fallback. */
+  --ove-toolbar-h: 85px;
+  --ove-statusbar-h: 28px;
+}
+#ove-sidebar {
+  position: fixed;
+  top: calc(32px + var(--ove-toolbar-h));
+  left: 0;
+  bottom: var(--ove-statusbar-h);
+  width: var(--ove-nav-w);
+  box-sizing: border-box;
+  padding: 8px 10px 14px;
+  background: #f6f8fa;
+  border-right: 1px solid rgba(16, 22, 26, 0.15);
+  overflow-y: auto;
+  z-index: 5000;
+}
+.bp3-dark #ove-sidebar {
+  background: #2b3137;
+  border-right-color: rgba(255, 255, 255, 0.15);
+}
+.ove-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ove-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  font-size: 13px;
+  color: #1c2127;
+  text-align: left;
+  cursor: pointer;
+}
+.ove-nav-item:hover:not(:disabled) {
+  background: rgba(16, 22, 26, 0.07);
+}
+.ove-nav-item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ove-nav-item .bp3-icon-standard {
+  color: #5f6b7c;
+}
+/* the item whose layout is on screen, not merely the one last clicked */
+.ove-nav-active,
+.ove-nav-active:hover:not(:disabled) {
+  background: #e3eefb;
+  color: #1668c1;
+  font-weight: 600;
+}
+.ove-nav-active .bp3-icon-standard {
+  color: #1668c1;
+}
+.bp3-dark .ove-nav-item {
+  color: #f6f7f9;
+}
+.bp3-dark .ove-nav-item:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+}
+.bp3-dark .ove-nav-active,
+.bp3-dark .ove-nav-active:hover:not(:disabled) {
+  background: rgba(45, 114, 210, 0.25);
+  color: #8abbff;
+}
+.bp3-dark .ove-nav-active .bp3-icon-standard {
+  color: #8abbff;
+}
+.ove-nav-head {
+  margin: 16px 0 6px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: #5f6b7c;
+}
+.bp3-dark .ove-nav-head {
+  color: #abb3bf;
+}
+.ove-nav-layers {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0 10px;
+}
+.ove-nav-layer.bp3-control {
+  margin: 0;
+  padding: 3px 0 3px 26px;
+  font-size: 12.5px;
+}
+
+
+/* --- tab strip, to the mockup ------------------------------------------
+   The tab in front is a white sheet continuous with the page under it; the
+   rest are plain text on the strip. The active tab's bottom border is the
+   strip's own, so it has to be covered rather than drawn. */
+.ove-tab-active {
+  background: #fff;
+  border-color: rgba(16, 22, 26, 0.12);
+  box-shadow: 0 -1px 0 rgba(16, 22, 26, 0.03);
+}
+.ove-tab:not(.ove-tab-active):hover {
+  background: rgba(16, 22, 26, 0.06);
+}
+.bp3-dark #ove-tabstrip {
+  background: #22272c;
+}
+.bp3-dark .ove-tab-active {
+  background: #30363d;
+  border-color: rgba(255, 255, 255, 0.13);
+}
+.bp3-dark .ove-tab:not(.ove-tab-active):hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.ove-tab-icon {
+  opacity: 0.55;
+  flex: none;
+}
+.ove-tab-active .ove-tab-icon {
+  opacity: 0.8;
+}
+/* opens the same empty scratch sequence as a window with no file */
+#ove-newtab {
+  -webkit-app-region: no-drag;
+  flex: none;
+  align-self: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 4px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 17px;
+  line-height: 1;
+  color: #5f6b7c;
+  cursor: pointer;
+}
+#ove-newtab:hover {
+  background: rgba(16, 22, 26, 0.1);
+}
+.bp3-dark #ove-newtab {
+  color: #abb3bf;
+}
+.bp3-dark #ove-newtab:hover {
+  background: rgba(255, 255, 255, 0.1);
 }

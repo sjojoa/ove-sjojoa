@@ -1,0 +1,24 @@
+/* The map's cut-site labels.
+ *
+ * The editor sets their size, slant and colour as inline style attributes on
+ * the SVG text, so these rules have to outrank them; that is what the
+ * !important is for, not specificity trouble between our own sheets.
+ *
+ * Only two things differ from the design: the circular map's labels are set
+ * 14px where the mockup's are around 11, and the underline the editor puts on
+ * blunt cutters is drawn in near-black, so it reads as a bar struck under red
+ * text. The slant and the red itself are the design's own and are left alone.
+ */
+
+.veCircularView g.veLabels text.veCutsite {
+  font-size: 11px !important;
+}
+
+/* The underline is not decoration: the editor draws it on blunt cutters and
+   leaves sticky ones bare, so it is the only thing on the map that tells the
+   two apart. Keep it, in the label's own colour rather than near-black. */
+.veLabels text.veCutsite,
+.veCutsiteLabel {
+  text-decoration-color: currentColor;
+  text-underline-offset: 2px;
+}

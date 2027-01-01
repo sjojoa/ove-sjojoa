@@ -1,0 +1,74 @@
+/* The icon group parked over the right end of each panel's tab row.
+   Positioned from panelIcons.js; div.ove-doc is already a containing block. */
+.ove-panel-icons {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  transform: translateX(-100%); /* js gives the row's right edge as `left` */
+  padding-right: 8px;
+  /* above .veEditor's own 15000: the group is a sibling of the editor, so a
+     smaller value puts it behind the whole thing -- laid out in the right
+     place, measurably the right size, and painted under an opaque panel. */
+  z-index: 15001;
+  pointer-events: none;
+}
+
+.ove-panel-icon {
+  pointer-events: auto;
+  height: 22px;
+  min-width: 22px;
+  padding: 0 5px;
+  border: none;
+  border-radius: 3px;
+  background: none;
+  cursor: pointer;
+  color: #404854;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* Blueprint sets a colour on its icons, so the button's has to be handed down
+   or only the AA text would darken */
+.ove-panel-icon .bp3-icon,
+.ove-panel-icon .bp3-icon-standard {
+  color: inherit;
+}
+
+.ove-panel-icon:hover {
+  background: rgba(167, 182, 194, 0.3);
+  color: #182026;
+}
+
+.ove-panel-icon-active,
+.ove-panel-icon-active:hover {
+  color: #106ba3;
+}
+
+.ove-panel-icon:disabled {
+  opacity: 0.4;
+  cursor: default;
+  background: none;
+}
+
+/* the tabs scroll, so keep them from sliding underneath the group */
+.ove-doc .ve-draggable-tabs {
+  padding-right: 60px;
+}
+
+.bp3-dark .ove-panel-icon {
+  color: #d3d8de;
+}
+
+.bp3-dark .ove-panel-icon:hover {
+  background: rgba(138, 155, 168, 0.25);
+  color: #f5f8fa;
+}
+
+.bp3-dark .ove-panel-icon-active,
+.bp3-dark .ove-panel-icon-active:hover {
+  color: #48aff0;
+}
