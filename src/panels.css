@@ -10,7 +10,7 @@
 }
 
 .bp3-dark .veEditor .ve-draggable-tabs {
-  border-bottom-color: #394b59;
+  border-bottom-color: var(--ove-d-line);
 }
 
 .ve-draggable-tabs div[class*="veTab"] {
@@ -23,11 +23,11 @@
 }
 
 .bp3-dark .veEditor .ve-draggable-tabs div[class*="veTab"] {
-  color: #a7b6c2;
+  color: var(--ove-d-dim);
 }
 
 .bp3-dark .veEditor .ve-draggable-tabs div[class*="veTab"]:hover {
-  color: #f5f8fa;
+  color: var(--ove-d-text);
 }
 
 /* The active tab's blue text and 2px blue underline are already set inline by
@@ -66,25 +66,25 @@
 }
 
 .bp3-dark .veEditor .ve-panel .ove-slider .bp3-icon {
-  color: #8a9ba8;
+  color: var(--ove-d-dim);
 }
 
 .bp3-dark .veEditor .ve-panel .ove-slider .bp3-icon:hover {
-  color: #f5f8fa;
-  background: rgba(138, 155, 168, 0.3);
+  color: var(--ove-d-text);
+  background: rgba(151, 166, 181, 0.22);
 }
 
 .bp3-dark .veEditor .ve-panel .ove-slider .bp3-slider-track,
 .bp3-dark .veEditor .ve-panel .ove-slider .bp3-slider-progress {
-  background: #394b59;
+  background: var(--ove-d-line);
 }
 
 .bp3-dark .veEditor .ve-panel .ove-slider .bp3-slider-handle {
-  background: #8a9ba8;
+  background: var(--ove-d-dim);
 }
 
 .bp3-dark .veEditor .ve-panel .ove-slider .bp3-slider-handle:hover {
-  background: #ced9e0;
+  background: var(--ove-d-text);
 }
 
 /* Panels read as white cards on a grey field, as in the mockup. */
@@ -94,7 +94,7 @@
 }
 
 .bp3-dark .veEditor .tg-editor-container {
-  background: #21262b;
+  background: var(--ove-d-bg);
 }
 
 .tg-editor-container .ve-panel {
@@ -106,8 +106,8 @@
 }
 
 .bp3-dark .veEditor .tg-editor-container .ve-panel {
-  background: #2b3137;
-  border-color: #394b59;
+  background: var(--ove-d-panel);
+  border-color: var(--ove-d-line);
 }
 
 /* The reflex splitter is the only thing between the columns, so it is the gutter. */

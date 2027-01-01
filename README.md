@@ -14,7 +14,8 @@ verification. Everything runs locally — no server, no account, no internet.
 ![The editor: left navigation, toolbar, circular map and sequence map](docs/screenshot.png)
 
 The left navigation, the toolbar and the panel chrome are this fork's; the maps,
-the sequence view and everything they draw are Open Vector Editor's. Dark mode is
+the sequence view and everything they draw are Open Vector Editor's. The amino
+acids are in three-letter code, which View > Translations turns on. Dark mode is
 the same window with the moon button pressed:
 
 ![The same window in dark mode](docs/screenshot-dark.png)

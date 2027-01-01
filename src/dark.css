@@ -1,0 +1,59 @@
+/* Dark mode's palette, in one place.
+ *
+ * The chrome used to be coloured sheet by sheet, which drifted into three
+ * different greys for what is one surface, and sat on Blueprint's #293742 --
+ * light enough that the panels barely separated from the field behind them and
+ * the editor's #f5f8fa text glared against it. These tokens are the whole
+ * palette; every dark rule in the other sheets reads from them.
+ */
+.bp3-dark {
+  --ove-d-bg: #0d1117; /* the field the panels sit on */
+  --ove-d-chrome: #121a23; /* tab strip, toolbar, nav, status bar */
+  --ove-d-panel: #18212c; /* panel cards, find bar */
+  --ove-d-raise: #222d39; /* active tab, input wells, hover fills */
+  --ove-d-line: #27323e; /* borders */
+  --ove-d-text: #e3e9ef; /* primary text */
+  --ove-d-dim: #97a6b5; /* secondary text, icons, axes */
+  --ove-d-faint: #6d7c8b; /* placeholders */
+  --ove-d-accent: #6cb6ff; /* the active nav item and tool, as in light mode */
+  --ove-d-accent-bg: rgba(56, 139, 253, 0.18);
+}
+
+/* -------------------------------------- the editor's own dark colours.
+   One rule per rule in the editor's darkmode.css, at the same specificity and
+   the same importance: a broader or louder selector here would flatten the
+   per-feature label colours the editor sets on individual elements. */
+
+.bp3-dark .veEditor:not(.tg-simple-dna-view) {
+  background: var(--ove-d-bg) !important;
+}
+
+/* Sequence and map text: #f5f8fa is brighter than anything needs to be against
+   a near-black field. */
+.bp3-dark .veEditor text {
+  fill: var(--ove-d-text);
+}
+.bp3-dark .veLinearView text,
+.bp3-dark .veRowViewPartsContainer text,
+.bp3-dark .veLabelText.black,
+.bp3-dark .alignmentViewTrackContainer text {
+  fill: var(--ove-d-text) !important;
+}
+
+/* The axis is structure, not content, so it reads below the sequence. */
+.bp3-dark .veAxisLine {
+  stroke: var(--ove-d-dim) !important;
+}
+.bp3-dark .veAxisTick {
+  fill: var(--ove-d-dim);
+}
+.bp3-dark .veLabelLine,
+.bp3-dark .aminoAcidNumber {
+  stroke: var(--ove-d-dim) !important;
+}
+
+/* Surfaces the editor paints itself, inside our panel cards. */
+.bp3-dark .veWhiteBackground,
+.bp3-dark .alignmentViewTrackContainer {
+  background: var(--ove-d-panel);
+}

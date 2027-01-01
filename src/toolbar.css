@@ -16,8 +16,8 @@
   border-bottom: 1px solid rgba(16, 22, 26, 0.12);
 }
 .bp3-dark .veToolbar-outer {
-  background: #272d33;
-  border-bottom-color: rgba(255, 255, 255, 0.13);
+  background: var(--ove-d-chrome);
+  border-bottom-color: var(--ove-d-line);
 }
 
 /* ---------------------------------------------------------- the menu row */
@@ -26,7 +26,7 @@
   border-bottom: 1px solid rgba(16, 22, 26, 0.08);
 }
 .bp3-dark .veMenuBarContainer {
-  border-bottom-color: rgba(255, 255, 255, 0.08);
+  border-bottom-color: var(--ove-d-line);
 }
 .tg-menu-bar-item {
   font-size: 13px;
@@ -96,14 +96,14 @@
   color: #404854;
 }
 .bp3-dark .veToolbarItemOuter .bp3-icon {
-  color: #d3d8de;
+  color: var(--ove-d-text);
 }
 /* a tool that is currently on keeps the editor's own active colour */
 .veToolbarItemOuter .bp3-button.bp3-active .bp3-icon {
   color: #1668c1;
 }
 .bp3-dark .veToolbarItemOuter .bp3-button.bp3-active .bp3-icon {
-  color: #8abbff;
+  color: var(--ove-d-accent);
 }
 
 .veToolbarItemOuter::after {
@@ -115,7 +115,7 @@
   pointer-events: none;
 }
 .bp3-dark .veToolbarItemOuter::after {
-  color: #abb3bf;
+  color: var(--ove-d-dim);
 }
 /* Named for what each tool does in this app, not for the mockup's own list:
    a label that disagrees with the button is worse than no label. */

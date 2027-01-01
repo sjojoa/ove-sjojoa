@@ -11,9 +11,9 @@
 }
 
 .bp3-dark .veStatusBar {
-  color: #a7b6c2;
-  background: #293742;
-  border-top-color: #394b59;
+  color: var(--ove-d-dim);
+  background: var(--ove-d-chrome);
+  border-top-color: var(--ove-d-line);
 }
 
 .veStatusBarItem {
