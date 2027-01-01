@@ -173,6 +173,9 @@ body.ove-has-tabs .veVersionHistoryViewContainer > .veVersionHistoryView {
    two are kept on one custom property. */
 body.ove-has-sidebar {
   --ove-nav-w: 188px;
+  /* the editor's toolbar, which the nav sits beside rather than under: the
+     nav's first item lines up with the panel tabs, as in the mockup */
+  --ove-toolbar-h: 85px;
 }
 #ove-sidebar {
   position: fixed;
@@ -181,7 +184,7 @@ body.ove-has-sidebar {
   bottom: 0;
   width: var(--ove-nav-w);
   box-sizing: border-box;
-  padding: 10px 10px 14px;
+  padding: calc(var(--ove-toolbar-h) + 8px) 10px 14px;
   background: #f6f8fa;
   border-right: 1px solid rgba(16, 22, 26, 0.15);
   overflow-y: auto;

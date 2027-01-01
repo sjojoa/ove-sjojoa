@@ -55,14 +55,27 @@
   background: rgba(255, 255, 255, 0.14);
 }
 
+/* A grid rather than a column, because two of the tools (cut sites, ORFs)
+   carry a dropdown caret as a second child: stacked, that made three rows in
+   a box sized for two and the label fell out of the toolbar onto the panel
+   tabs below. The caret takes the second cell, the label spans both. */
 .veToolbarItemOuter {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: auto auto;
+  justify-content: center;
   align-items: center;
-  gap: 1px;
+  column-gap: 1px;
   padding: 3px 7px 2px;
   border-radius: 7px;
   min-width: 52px;
+}
+.veToolbarItemOuter > * {
+  grid-row: 1;
+}
+.veToolbarItemOuter::after {
+  grid-row: 2;
+  grid-column: 1 / -1;
 }
 .veToolbarItemOuter:hover:not(.disabled) {
   background: rgba(16, 22, 26, 0.06);
